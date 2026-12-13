@@ -5,7 +5,9 @@ Monta um **Grafo de contexto** de uma empresa (código, PRs, tickets, documentos
 Marcos prontos:
 
 - **M1**: Fontes, Pesquisador e grafo em Postgres com pgvector, com um servidor MCP para inspecionar tudo.
-- **M2**: Pedido → Trilha → Roteiro → Revisores, ainda em texto (Markdown com notas que levam a cada Trecho). As decisões estão em [`docs/`](docs/) (`GRILLS.md`, `grills/`, `adr/`, `GLOSSARY.md`).
+- **M2**: Pedido → Trilha → Roteiro → Revisores, ainda em texto (Markdown com notas que levam a cada Trecho).
+
+As decisões estão em [`docs/`](docs/) (`GRILLS.md`, `grills/`, `adr/`, `GLOSSARY.md`).
 
 ## Como rodar
 
