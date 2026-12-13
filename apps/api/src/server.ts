@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { NODE_KINDS, type NodeKind } from '@onboarded/domain';
 import { createMcpServer, type McpActions } from './mcp.js';
 import type { GraphQueries } from './queries.js';
+import type { LearningApi } from './learning.js';
 
 const Kind = z.enum(NODE_KINDS as [NodeKind, ...NodeKind[]]);
 
@@ -18,7 +19,7 @@ const Kind = z.enum(NODE_KINDS as [NodeKind, ...NodeKind[]]);
 export const buildServer = async (
   q: GraphQueries,
   actions: McpActions = {},
-  opts: { logger?: boolean } = {},
+  opts: { logger?: boolean; learning?: LearningApi } = {},
 ): Promise<FastifyInstance> => {
   const app = Fastify({ logger: opts.logger ?? true }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
@@ -104,9 +105,79 @@ export const buildServer = async (
     app.post('/research', async () => ({ queued: await research() }));
   }
 
+  const learning = opts.learning;
+  if (learning) {
+    const Lang = z.string().default('pt-BR');
+    app.get('/trails', async () => learning.trails());
+    app.post(
+      '/requests',
+      { schema: { body: z.object({ text: z.string().min(3), language: Lang }) } },
+      async (req, reply) =>
+        reply.code(202).send(await learning.request(req.body.text, req.body.language)),
+    );
+    app.post(
+      '/trails/welcome',
+      { schema: { body: z.object({ language: Lang }).default({ language: 'pt-BR' }) } },
+      async (req) => learning.welcome(req.body.language),
+    );
+    app.get(
+      '/trails/:id',
+      { schema: { params: z.object({ id: z.string().uuid() }) } },
+      async (req, reply) =>
+        (await learning.trail(req.params.id)) ??
+        reply.code(404).send({ error: 'Trilha não encontrada' }),
+    );
+    app.patch(
+      '/trails/:id',
+      {
+        schema: {
+          params: z.object({ id: z.string().uuid() }),
+          body: z.object({
+            remove: z.array(z.string().uuid()).optional(),
+            addConcepts: z.array(z.string().uuid()).optional(),
+          }),
+        },
+      },
+      async (req) => learning.edit(req.params.id, req.body),
+    );
+    app.post(
+      '/trails/:id/generate',
+      { schema: { params: z.object({ id: z.string().uuid() }) } },
+      async (req, reply) =>
+        (await learning.generate(req.params.id)) ??
+        reply.code(404).send({ error: 'Trilha não encontrada' }),
+    );
+    app.get(
+      '/chapters/:id',
+      {
+        schema: {
+          params: z.object({ id: z.string().uuid() }),
+          querystring: z.object({ seen: z.coerce.boolean().default(false) }),
+        },
+      },
+      async (req, reply) =>
+        (await learning.chapter(req.params.id, { markSeen: req.query.seen })) ??
+        reply.code(404).send({ error: 'Capítulo não encontrado' }),
+    );
+    app.post(
+      '/chapters/:id/feedback',
+      {
+        schema: {
+          params: z.object({ id: z.string().uuid() }),
+          body: z.object({
+            kind: z.enum(['understood', 'confused']),
+            note: z.string().optional(),
+            trailId: z.string().uuid().optional(),
+          }),
+        },
+      },
+      async (req) => learning.feedback(req.params.id, req.body),
+    );
+  }
+
   // MCP por Streamable HTTP, sem sessão: um servidor por requisição.
   app.all('/mcp', async (req, reply) => {
-    const server = createMcpServer(q, actions);
+    const server = createMcpServer(q, actions, learning);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,

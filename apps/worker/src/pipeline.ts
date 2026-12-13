@@ -7,6 +7,7 @@ import {
   mergeConcepts,
   runResearcher,
 } from '@onboarded/fontes';
+import { detectOutdatedChapters, generateChapter } from '@onboarded/pipeline';
 
 /**
  * O M1 inteiro, em ordem: varrer Fontes → vetores → Conceitos → fusão de sinônimos →
@@ -47,6 +48,9 @@ export const runPipeline = async (
   if (opts.concepts !== false) {
     await mergeConcepts(deps);
     await linkPrerequisites(deps);
+    // Frescor (ADR 0008): Capítulos que citam Trechos que mudaram passam pela triagem e são refeitos.
+    const fresh = await detectOutdatedChapters(c.pipeline);
+    if (fresh.ok) for (const id of fresh.value.outdated) await generateChapter(c.pipeline, id);
   }
   return repo.stats();
 };

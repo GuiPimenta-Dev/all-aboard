@@ -9,7 +9,11 @@ export type JobName =
   | 'extract-concepts'
   | 'merge-concepts'
   | 'link-prerequisites'
-  | 'research';
+  | 'research'
+  | 'plan-trail'
+  | 'generate-trail'
+  | 'generate-chapter'
+  | 'detect-outdated';
 
 export interface JobData {
   'scan-all': Record<string, never>;
@@ -19,6 +23,10 @@ export interface JobData {
   'merge-concepts': Record<string, never>;
   'link-prerequisites': Record<string, never>;
   research: Record<string, never>;
+  'plan-trail': { trailId: string };
+  'generate-trail': { trailId: string };
+  'generate-chapter': { chapterId: string };
+  'detect-outdated': Record<string, never>;
 }
 
 export const redisConnection = (url: string): ConnectionOptions => {

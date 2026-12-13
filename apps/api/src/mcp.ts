@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { NODE_KINDS, type NodeKind } from '@onboarded/domain';
 import type { GraphQueries } from './queries.js';
+import type { LearningApi } from './learning.js';
 
 export interface McpActions {
   scan?: (source?: string) => Promise<string>;
@@ -14,7 +15,11 @@ const json = (value: unknown) => ({
 const Kind = z.enum(NODE_KINDS as [NodeKind, ...NodeKind[]]);
 
 /** Servidor MCP para inspecionar o Grafo de contexto a partir do editor (decisões 12 e 34). */
-export const createMcpServer = (q: GraphQueries, actions: McpActions = {}): McpServer => {
+export const createMcpServer = (
+  q: GraphQueries,
+  actions: McpActions = {},
+  learning?: LearningApi,
+): McpServer => {
   const server = new McpServer(
     { name: 'onboarded', version: '0.1.0' },
     {
@@ -138,6 +143,56 @@ export const createMcpServer = (q: GraphQueries, actions: McpActions = {}): McpS
         inputSchema: {},
       },
       async () => json({ queued: await research() }),
+    );
+  }
+  if (learning) {
+    server.registerTool(
+      'request_trail',
+      {
+        title: 'Fazer um Pedido',
+        description:
+          'Escreve o que você quer aprender; o Onboarded monta uma Trilha de Capítulos (rascunho). Acompanhe com get_trail e gere com generate_trail.',
+        inputSchema: { text: z.string().min(3), language: z.string().default('pt-BR') },
+      },
+      async ({ text, language }) => json(await learning.request(text, language)),
+    );
+    server.registerTool(
+      'list_trails',
+      { title: 'Trilhas', description: 'Trilhas montadas, com status.', inputSchema: {} },
+      async () => json(await learning.trails()),
+    );
+    server.registerTool(
+      'get_trail',
+      {
+        title: 'Ver uma Trilha',
+        description: 'Capítulos da Trilha em ordem, estado de cada um e lacunas declaradas.',
+        inputSchema: { id: z.string().uuid() },
+      },
+      async ({ id }) => json((await learning.trail(id)) ?? { error: 'Trilha não encontrada' }),
+    );
+    server.registerTool(
+      'generate_trail',
+      {
+        title: 'Gerar a Trilha',
+        description:
+          'Gera todos os Capítulos que faltam (Roteiro + Revisores). Leva alguns minutos.',
+        inputSchema: { id: z.string().uuid() },
+      },
+      async ({ id }) => json((await learning.generate(id)) ?? { error: 'Trilha não encontrada' }),
+    );
+    server.registerTool(
+      'read_chapter',
+      {
+        title: 'Ler um Capítulo',
+        description: 'O Capítulo em Markdown, com notas que levam a cada Trecho citado.',
+        inputSchema: { id: z.string().uuid() },
+      },
+      async ({ id }) => {
+        const ch = await learning.chapter(id, { markSeen: true });
+        return ch?.markdown
+          ? { content: [{ type: 'text' as const, text: ch.markdown }] }
+          : json(ch ?? { error: 'Capítulo não encontrado' });
+      },
     );
   }
   return server;

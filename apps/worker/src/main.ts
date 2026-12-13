@@ -17,6 +17,13 @@ import {
   mergeConcepts,
   runResearcher,
 } from '@onboarded/fontes';
+import {
+  completePlan,
+  detectOutdatedChapters,
+  generateChapter,
+  pendingChapters,
+  refreshTrailStatus,
+} from '@onboarded/pipeline';
 import { allSourceNodeIds } from './pipeline.js';
 
 /**
@@ -73,6 +80,34 @@ const handlers: { [N in JobName]: (data: JobData[N]) => Promise<unknown> } = {
     return r;
   },
   'link-prerequisites': async () => linkPrerequisites(c.deps),
+  'plan-trail': async ({ trailId }) => {
+    const r = await completePlan(c.pipeline, trailId);
+    if (!r.ok) fail(r.error.message);
+    return r;
+  },
+  // A Trilha inteira é gerada antes de ser liberada (decisão 44): um job por Capítulo.
+  'generate-trail': async ({ trailId }) => {
+    await c.learning.updateTrail(trailId, { status: 'generating', statusReason: null });
+    const pending = await pendingChapters(c.pipeline, trailId);
+    for (const chapterId of pending)
+      await enqueue(queue, 'generate-chapter', { chapterId }, `chapter:${chapterId}`);
+    if (!pending.length) await refreshTrailStatus(c.pipeline, trailId);
+    return { ok: true, value: { chapters: pending.length } };
+  },
+  'generate-chapter': async ({ chapterId }) => {
+    const r = await generateChapter(c.pipeline, chapterId);
+    for (const t of await c.learning.trailsWithChapter(chapterId))
+      await refreshTrailStatus(c.pipeline, t.id);
+    return r;
+  },
+  'detect-outdated': async () => {
+    const r = await detectOutdatedChapters(c.pipeline);
+    // Mudança relevante → refaz na hora (decisão 51).
+    if (r.ok)
+      for (const chapterId of r.value.outdated)
+        await enqueue(queue, 'generate-chapter', { chapterId }, `chapter:${chapterId}`);
+    return r;
+  },
   research: async () => {
     const r = await runResearcher(c.deps);
     if (!r.ok) fail(r.error.message);

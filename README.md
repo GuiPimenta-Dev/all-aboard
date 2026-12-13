@@ -2,7 +2,10 @@
 
 Monta um **Grafo de contexto** de uma empresa (código, PRs, tickets, documentos e a web pública) para gerar material de onboarding. Projeto pessoal: você instala na empresa onde acabou de entrar para se onboardar (ADRs 0017 e 0018).
 
-Este repositório está no **M1**: Fontes, Pesquisador e grafo em Postgres com pgvector, com um servidor MCP para inspecionar tudo. As decisões estão em [`docs/`](docs/) (`GRILLS.md`, `grills/`, `adr/`, `GLOSSARY.md`).
+Marcos prontos:
+
+- **M1**: Fontes, Pesquisador e grafo em Postgres com pgvector, com um servidor MCP para inspecionar tudo.
+- **M2**: Pedido → Trilha → Roteiro → Revisores, ainda em texto (Markdown com notas que levam a cada Trecho). As decisões estão em [`docs/`](docs/) (`GRILLS.md`, `grills/`, `adr/`, `GLOSSARY.md`).
 
 ## Como rodar
 
@@ -28,6 +31,27 @@ pnpm dev:api      # API em http://127.0.0.1:3000 (OpenAPI em /openapi.json) e MC
 pnpm dev:worker   # jobs no BullMQ
 ```
 
+## Aprender (M2)
+
+```bash
+pnpm cli welcome --yes                            # Trilha de boas-vindas: empresa → produto → Conceitos do seu Time
+pnpm cli ask "como funciona o trafficking de um media plan?"   # monta a Trilha (rascunho)
+pnpm cli trail <trailId> --remove <capítuloId>    # ajusta antes de gerar
+pnpm cli generate <trailId>                       # gera todos os Capítulos (Roteiro + 4 Revisores)
+pnpm cli chapter <capítuloId>                     # lê em Markdown e marca como visto
+pnpm cli confused <capítuloId> --trail <trailId> --note "não entendi X"   # vira Pedido e acrescenta Capítulos
+pnpm cli outdated                                 # triagem dos Capítulos cujos Trechos mudaram
+```
+
+Pela API: `POST /requests`, `GET /trails/:id`, `PATCH /trails/:id`, `POST /trails/:id/generate`, `GET /chapters/:id`, `POST /chapters/:id/feedback`, `POST /trails/welcome`. Pelo MCP: `request_trail`, `list_trails`, `get_trail`, `generate_trail`, `read_chapter`.
+
+Como um Capítulo nasce:
+
+1. **Trilha** (decisão 29): a LLM escolhe os Conceitos do Pedido; o grafo acrescenta os pré-requisitos que você ainda não viu e ordena. Capítulos prontos no mesmo idioma são reaproveitados. Assunto sem Fonte: o Pesquisador tenta na hora; se não achar, a Trilha diz "não temos Fonte sobre isto".
+2. **Roteiro** (decisão 32): por que importa → o Conceito → como aparece no código e no dia a dia → erros comuns → o que você precisa saber dizer. Toda afirmação cita Trechos; sem prova, sai.
+3. **Revisores** (ADR 0011): fidelidade, atualidade e conflitos, didática e sensibilidade. Até 3 reescritas; o que não passar vira lacuna declarada.
+4. **Frescor** (ADR 0008): cada citação guarda a foto do Trecho. Se ele muda, a triagem decide se importa; se importa, o Capítulo é refeito em todos os idiomas e, até lá, mostra o aviso "isto mudou".
+
 ## Inspecionar o grafo pelo MCP
 
 No Claude Code:
@@ -39,7 +63,7 @@ claude mcp add --transport http onboarded http://127.0.0.1:3000/mcp
 claude mcp add onboarded -- pnpm --silent --dir /caminho/do/onboarded mcp
 ```
 
-Ferramentas: `graph_stats`, `list_sources`, `search`, `find_nodes`, `list_nodes`, `get_node` (ligações com o Trecho que prova cada uma), `get_snippet`, `concept_map` (Conceitos em ordem de pré-requisito), `trigger_scan` e `trigger_research`.
+Ferramentas do grafo: `graph_stats`, `list_sources`, `search`, `find_nodes`, `list_nodes`, `get_node` (ligações com o Trecho que prova cada uma), `get_snippet`, `concept_map` (Conceitos em ordem de pré-requisito), `trigger_scan` e `trigger_research`.
 
 ## O que o M1 faz
 
@@ -61,6 +85,7 @@ packages/
   domain/       entidades e portas, sem dependências (ADR 0015)
   grafo/        Drizzle + Postgres/pgvector (adaptador do GraphRepository)
   fontes/       conectores e casos de uso do M1
+  pipeline/     casos de uso do M2: Pedido → Trilha → Roteiro → Revisores, frescor
   llm/          adaptador `claude -p`, tarefas tipadas com prompts versionados em prompts/, embeddings
   container/    raiz de composição: liga portas a adaptadores
   shared/       env, onboarded.yaml, logger, remoção de segredos
@@ -68,7 +93,7 @@ deploy/         docker-compose.yml e Dockerfile
 docs/           grills, ADRs e glossário
 ```
 
-`web/`, `worker-render/`, `pipeline/` e `cenas/` (decisão 64) entram no M2 e no M3.
+`web/`, `worker-render/` e `cenas/` (decisão 64) entram no M3 e no M4.
 
 ## Testes
 
@@ -77,7 +102,7 @@ pnpm test        # unidade + ponta a ponta com Postgres real (banco onboarded_te
 pnpm lint && pnpm typecheck
 ```
 
-O teste ponta a ponta (`apps/api/test/m1.e2e.test.ts`) usa um repositório git local como Fonte e uma LLM falsa, e cobre ingestão, idempotência, segredos, busca, Conceitos, fusão, pré-requisitos, Pesquisador, remoção e as rotas da API e do MCP. Aponte `DATABASE_URL_TEST` para outro banco se precisar; ele apaga o schema a cada execução.
+Os testes ponta a ponta (`apps/api/test/m1.e2e.test.ts` e `m2.e2e.test.ts`) usam um repositório git local como Fonte e uma LLM falsa, e cobrem do M1 (ingestão, segredos, Conceitos, Pesquisador, remoção) ao M2 (Trilha, reaproveitamento, Revisores, lacunas, boas-vindas, frescor, "ainda confuso"), mais as rotas da API e do MCP. Aponte `DATABASE_URL_TEST` para outro banco se precisar; ele apaga o schema a cada execução.
 
 ## Rodar tudo em containers
 

@@ -15,6 +15,7 @@
     "@onboarded/domain": "workspace:*",
     "@onboarded/fontes": "workspace:*",
     "bullmq": "^6.7.14",
-    "tsx": "^4.19.2"
+    "tsx": "^4.19.2",
+    "@onboarded/pipeline": "workspace:*"
   }
 }

@@ -7,6 +7,18 @@ import {
   mergeConcepts,
   runResearcher,
 } from '@onboarded/fontes';
+import {
+  chapterToMarkdown,
+  detectOutdatedChapters,
+  editTrail,
+  generateChapter,
+  generateTrail,
+  planTrail,
+  reportConfusion,
+  trailProgress,
+  welcomeTrail,
+  type TrailProgress,
+} from '@onboarded/pipeline';
 import { allSourceNodeIds, runPipeline } from './pipeline.js';
 
 const HELP = `onboarded <comando>
@@ -22,6 +34,17 @@ const HELP = `onboarded <comando>
   stats                números do grafo
   search <texto>       busca híbrida nos Trechos
   enqueue <job>        manda um job para o worker (scan-all, research, merge-concepts...)
+
+  ask "<Pedido>"       monta a Trilha de um Pedido (rascunho)  [--yes gera em seguida] [--lang pt-BR]
+  welcome              monta a Trilha de boas-vindas           [--yes gera em seguida]
+  trails               lista as Trilhas
+  trail <id>           mostra uma Trilha e o progresso
+       [--remove <capítuloId>] [--add <conceitoId>]  ajusta o rascunho
+  generate <trailId>   gera todos os Capítulos da Trilha
+  chapter <id>         mostra um Capítulo em Markdown (e marca como visto)  [--regenerate]
+  understood <id>      "entendi" para um Capítulo
+  confused <id> --trail <trailId> --note "o que ficou confuso"
+  outdated             confere o frescor dos Capítulos e refaz os desatualizados
 `;
 
 const { positionals, values } = parseArgs({
@@ -32,6 +55,13 @@ const { positionals, values } = parseArgs({
     research: { type: 'boolean', default: false },
     all: { type: 'boolean', default: false },
     limit: { type: 'string', default: '10' },
+    yes: { type: 'boolean', default: false },
+    lang: { type: 'string', default: 'pt-BR' },
+    remove: { type: 'string', multiple: true },
+    add: { type: 'string', multiple: true },
+    trail: { type: 'string' },
+    note: { type: 'string' },
+    regenerate: { type: 'boolean', default: false },
   },
 });
 
@@ -43,6 +73,35 @@ if (!cmd || cmd === 'help') {
 
 const c = await createContainer({ name: 'cli', migrate: true });
 const print = (x: unknown) => console.log(JSON.stringify(x, null, 2));
+
+const ICON: Record<string, string> = {
+  ready: '✓',
+  pending: '○',
+  scripting: '✎',
+  reviewing: '⌕',
+  failed: '✗',
+  outdated: '↻',
+};
+const showProgress = (p: TrailProgress | null) => {
+  if (!p) return console.log('Trilha não encontrada');
+  console.log(
+    `\n${p.trail.title}  [${p.trail.status}]  ${p.done}/${p.total} prontos   (id ${p.trail.id})`,
+  );
+  if (p.trail.statusReason) console.log(`  ${p.trail.statusReason}`);
+  p.chapters.forEach((c, i) =>
+    console.log(
+      `  ${String(i + 1).padStart(2)}. ${ICON[c.status] ?? '?'} ${c.title}${c.reused ? ' (reaproveitado)' : ''}  ${c.chapterId}${c.statusReason ? `\n        ${c.statusReason}` : ''}`,
+    ),
+  );
+  for (const g of p.trail.gaps) console.log(`  ! ${g.topic}: ${g.reason}`);
+};
+const generateAndShow = async (trailId: string) => {
+  const r = await generateTrail(c.pipeline, trailId, (p) =>
+    console.log(`  ${p.done}/${p.total} Capítulos prontos`),
+  );
+  if (!r.ok) throw new Error(r.error.message);
+  showProgress(await trailProgress(c.pipeline, trailId));
+};
 
 try {
   switch (cmd) {
@@ -105,6 +164,78 @@ try {
       const job = await enqueue(queue, rest[0] as 'scan-all', {});
       console.log(`job ${job.name} (${job.id}) na fila`);
       await queue.close();
+      break;
+    }
+    case 'ask': {
+      const r = await planTrail(c.pipeline, rest.join(' '), values.lang);
+      if (!r.ok) throw new Error(r.error.message);
+      showProgress(await trailProgress(c.pipeline, r.value.trail.id));
+      if (values.yes) await generateAndShow(r.value.trail.id);
+      else
+        console.log(
+          `\nAjuste com "trail ${r.value.trail.id} --remove/--add" e gere com "generate ${r.value.trail.id}".`,
+        );
+      break;
+    }
+    case 'welcome': {
+      const r = await welcomeTrail(c.pipeline, values.lang);
+      if (!r.ok) throw new Error(r.error.message);
+      showProgress(await trailProgress(c.pipeline, r.value.id));
+      if (values.yes) await generateAndShow(r.value.id);
+      break;
+    }
+    case 'trails':
+      for (const t of await c.learning.listTrails())
+        console.log(`${t.id}  [${t.status}]  ${t.title}  (${t.items.length} Capítulos)`);
+      break;
+    case 'trail': {
+      const id = rest[0]!;
+      if (values.remove?.length || values.add?.length) {
+        const r = await editTrail(c.pipeline, id, {
+          remove: values.remove,
+          addConcepts: values.add,
+        });
+        if (!r.ok) throw new Error(r.error.message);
+      }
+      showProgress(await trailProgress(c.pipeline, id));
+      break;
+    }
+    case 'generate':
+      await generateAndShow(rest[0]!);
+      break;
+    case 'chapter': {
+      const id = rest[0]!;
+      if (values.regenerate) {
+        const r = await generateChapter(c.pipeline, id);
+        if (!r.ok) throw new Error(r.error.message);
+      }
+      const ch = await c.learning.getChapter(id);
+      if (!ch?.currentVersionId)
+        throw new Error(
+          ch ? `Capítulo ainda não tem Roteiro (${ch.status})` : 'Capítulo não existe',
+        );
+      const v = (await c.learning.getVersion(ch.currentVersionId))!;
+      console.log(chapterToMarkdown(ch, v, await c.learning.citations(v.id)));
+      await c.learning.markSeen(id);
+      break;
+    }
+    case 'understood':
+      await c.learning.addFeedback({ chapterId: rest[0]!, kind: 'understood', note: null });
+      console.log('anotado');
+      break;
+    case 'confused': {
+      if (!values.trail || !values.note)
+        throw new Error('use --trail <id> --note "o que ficou confuso"');
+      const r = await reportConfusion(c.pipeline, values.trail, rest[0]!, values.note);
+      if (!r.ok) throw new Error(r.error.message);
+      showProgress(await trailProgress(c.pipeline, values.trail));
+      break;
+    }
+    case 'outdated': {
+      const r = await detectOutdatedChapters(c.pipeline);
+      if (!r.ok) throw new Error(r.error.message);
+      print(r.value);
+      for (const id of r.value.outdated) await generateChapter(c.pipeline, id);
       break;
     }
     default:

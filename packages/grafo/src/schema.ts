@@ -129,3 +129,116 @@ export const llmRuns = pgTable(
   },
   (t) => [index('llm_runs_task_subject_idx').on(t.task, t.subjectKey, t.createdAt)],
 );
+
+// ---------------------------------------------------------------- M2: Pedido, Trilha, Capítulo, Roteiro
+
+export const requests = pgTable('requests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  text: text('text').notNull(),
+  language: text('language').notNull(),
+  trailId: uuid('trail_id'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const trails = pgTable('trails', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: text('kind').notNull(),
+  requestId: uuid('request_id').references(() => requests.id, { onDelete: 'set null' }),
+  language: text('language').notNull(),
+  title: text('title').notNull(),
+  status: text('status').notNull(),
+  statusReason: text('status_reason'),
+  gaps: jsonb('gaps').$type<Array<{ topic: string; reason: string }>>().notNull().default([]),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const chapters = pgTable(
+  'chapters',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    nodeId: uuid('node_id')
+      .notNull()
+      .references(() => nodes.id, { onDelete: 'cascade' }),
+    /** "concept:<id>", "company" ou "product". */
+    subjectKey: text('subject_key').notNull(),
+    language: text('language').notNull(),
+    title: text('title').notNull(),
+    status: text('status').notNull(),
+    statusReason: text('status_reason'),
+    currentVersionId: uuid('current_version_id'),
+    rejections: integer('rejections').notNull().default(0),
+    confusedCount: integer('confused_count').notNull().default(0),
+    understoodCount: integer('understood_count').notNull().default(0),
+    seenAt: timestamp('seen_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('chapters_subject_language_uq').on(t.subjectKey, t.language)],
+);
+
+export const trailItems = pgTable(
+  'trail_items',
+  {
+    trailId: uuid('trail_id')
+      .notNull()
+      .references(() => trails.id, { onDelete: 'cascade' }),
+    chapterId: uuid('chapter_id')
+      .notNull()
+      .references(() => chapters.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    reused: boolean('reused').notNull(),
+    reason: text('reason').notNull(),
+  },
+  (t) => [
+    uniqueIndex('trail_items_trail_chapter_uq').on(t.trailId, t.chapterId),
+    index('trail_items_chapter_idx').on(t.chapterId),
+  ],
+);
+
+export const chapterVersions = pgTable(
+  'chapter_versions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    chapterId: uuid('chapter_id')
+      .notNull()
+      .references(() => chapters.id, { onDelete: 'cascade' }),
+    number: integer('number').notNull(),
+    script: jsonb('script').notNull(),
+    reviews: jsonb('reviews').notNull(),
+    attempts: integer('attempts').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('chapter_versions_chapter_number_uq').on(t.chapterId, t.number)],
+);
+
+/** Capítulo –cita→ Trecho (Grill 4), com a foto do texto citado para a triagem (ADR 0008). */
+export const chapterCitations = pgTable(
+  'chapter_citations',
+  {
+    versionId: uuid('version_id')
+      .notNull()
+      .references(() => chapterVersions.id, { onDelete: 'cascade' }),
+    /** Null quando o Trecho sumiu da Fonte (decisão 83). */
+    snippetId: uuid('snippet_id').references(() => snippets.id, { onDelete: 'set null' }),
+    locator: text('locator').notNull(),
+    url: text('url'),
+    contentHash: text('content_hash').notNull(),
+    textAtCitation: text('text_at_citation').notNull(),
+    isPublic: boolean('is_public').notNull(),
+  },
+  (t) => [
+    index('chapter_citations_version_idx').on(t.versionId),
+    index('chapter_citations_snippet_idx').on(t.snippetId),
+  ],
+);
+
+export const chapterFeedback = pgTable('chapter_feedback', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  chapterId: uuid('chapter_id')
+    .notNull()
+    .references(() => chapters.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(),
+  note: text('note'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});

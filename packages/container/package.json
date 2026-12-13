@@ -16,6 +16,7 @@
     "@onboarded/grafo": "workspace:*",
     "@onboarded/llm": "workspace:*",
     "@onboarded/shared": "workspace:*",
-    "bullmq": "^6.7.14"
+    "bullmq": "^6.7.14",
+    "@onboarded/pipeline": "workspace:*"
   }
 }

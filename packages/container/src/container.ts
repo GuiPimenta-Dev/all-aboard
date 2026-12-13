@@ -1,8 +1,26 @@
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { EmbeddingPort, GraphRepository, Organization, SourceKind } from '@onboarded/domain';
-import { createConnectors, type Deps } from '@onboarded/fontes';
-import { createDb, DrizzleGraphRepository, runMigrations } from '@onboarded/grafo';
+import type {
+  EmbeddingPort,
+  GraphRepository,
+  LearningRepository,
+  Organization,
+  SourceKind,
+} from '@onboarded/domain';
+import {
+  createConnectors,
+  runResearcher,
+  embedPendingSnippets,
+  mergeConcepts,
+  type Deps,
+} from '@onboarded/fontes';
+import {
+  createDb,
+  DrizzleGraphRepository,
+  DrizzleLearningRepository,
+  runMigrations,
+} from '@onboarded/grafo';
+import type { PipelineDeps } from '@onboarded/pipeline';
 import {
   ClaudeCodeLlm,
   HashEmbeddings,
@@ -10,7 +28,14 @@ import {
   extractConceptsTask,
   linkPrerequisitesTask,
   mergeConceptsTask,
+  planTrailTask,
   researchTask,
+  reviewDidacticsTask,
+  reviewFidelityTask,
+  reviewFreshnessTask,
+  reviewSensitivityTask,
+  triageChangeTask,
+  writeScriptTask,
 } from '@onboarded/llm';
 import {
   createLogger,
@@ -25,7 +50,9 @@ export interface Container {
   env: Env;
   config: Config;
   deps: Deps;
+  pipeline: PipelineDeps;
   repo: GraphRepository;
+  learning: LearningRepository;
   embeddings: EmbeddingPort;
   close(): Promise<void>;
 }
@@ -80,7 +107,33 @@ export const createContainer = async (
     logger,
   };
 
-  return { env, config, deps, repo, embeddings, close };
+  const learning = new DrizzleLearningRepository(db);
+  const pipeline: PipelineDeps = {
+    graph: repo,
+    learning,
+    llm,
+    embeddings,
+    organization,
+    logger,
+    tasks: {
+      planTrail: planTrailTask,
+      writeScript: writeScriptTask,
+      reviewFidelity: reviewFidelityTask,
+      reviewFreshness: reviewFreshnessTask,
+      reviewDidactics: reviewDidacticsTask,
+      reviewSensitivity: reviewSensitivityTask,
+      triageChange: triageChangeTask,
+    },
+    // Assunto sem Fonte num Pedido: o Pesquisador tenta na hora (decisão 30).
+    research: async (topics) => {
+      const r = await runResearcher(deps, { topics });
+      if (!r.ok) logger.warn('Pesquisador não achou nada', { error: r.error.message });
+      await embedPendingSnippets(deps);
+      await mergeConcepts(deps);
+    },
+  };
+
+  return { env, config, deps, pipeline, repo, learning, embeddings, close };
 };
 
 /** Grava no banco as Fontes declaradas no onboarded.yaml (ADR 0007: só entra o que você escolhe). */

@@ -15,7 +15,10 @@ export interface ResearchReport {
  * Pesquisador (ADR 0006): busca na web pública o que dá contexto à Organização e guarda como
  * Páginas públicas com Trechos marcados como públicos. Fonte interna sempre vence (decisão 19).
  */
-export const runResearcher = async (deps: Deps): Promise<Result<ResearchReport>> => {
+export const runResearcher = async (
+  deps: Deps,
+  opts: { topics?: string[] } = {},
+): Promise<Result<ResearchReport>> => {
   const { repo, llm, tasks, organization, logger } = deps;
   const source = await repo.upsertSource({ kind: 'public', name: PUBLIC_SOURCE_NAME, config: {} });
 
@@ -30,7 +33,8 @@ export const runResearcher = async (deps: Deps): Promise<Result<ResearchReport>>
   const run = await llm.run(tasks.research, {
     organization: organization.name,
     website: organization.website,
-    unexplainedConcepts: unexplained.slice(0, 30),
+    // Com tópicos (lacunas de um Pedido, decisão 30), pesquisa só eles.
+    unexplainedConcepts: opts.topics?.length ? opts.topics : unexplained.slice(0, 30),
   });
   if (!run.ok) return run;
 
@@ -75,8 +79,10 @@ export const runResearcher = async (deps: Deps): Promise<Result<ResearchReport>>
     report.pages++;
   }
 
-  const origin = `llm:${tasks.research.name}`;
-  await repo.deleteEdgesByOrigin(origin);
+  const origin = opts.topics?.length
+    ? `llm:${tasks.research.name}:topics`
+    : `llm:${tasks.research.name}`;
+  if (!opts.topics?.length) await repo.deleteEdgesByOrigin(origin);
   for (const c of run.value.output.concepts) {
     const page = pageNodes[c.pageIndex];
     const snippetId = page?.snippetIds[c.excerptIndex] ?? page?.snippetIds[0];
@@ -97,7 +103,9 @@ export const runResearcher = async (deps: Deps): Promise<Result<ResearchReport>>
     task: run.value.task,
     promptVersion: run.value.promptVersion,
     model: run.value.model,
-    subjectKey: 'organization',
+    subjectKey: opts.topics?.length
+      ? `topics:${opts.topics.join('|').slice(0, 200)}`
+      : 'organization',
     inputHash: '',
     output: run.value.output,
     durationMs: run.value.durationMs,

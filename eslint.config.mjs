@@ -33,7 +33,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['packages/{grafo,fontes,llm}/**/*.ts'],
+    files: ['packages/{grafo,fontes,llm,pipeline}/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
