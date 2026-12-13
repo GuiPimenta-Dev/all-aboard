@@ -52,7 +52,17 @@ export type ChapterSubject =
   { kind: 'concept'; conceptId: string } | { kind: 'company' } | { kind: 'product' };
 
 /** Estados do Capítulo, que alimentam o progresso que o dev vê (decisão 73). */
-export type ChapterStatus = 'pending' | 'scripting' | 'reviewing' | 'ready' | 'failed' | 'outdated';
+/** scenes, narrating e rendering só existem com vídeo ligado (M3). */
+export type ChapterStatus =
+  | 'pending'
+  | 'scripting'
+  | 'reviewing'
+  | 'scenes'
+  | 'narrating'
+  | 'rendering'
+  | 'ready'
+  | 'failed'
+  | 'outdated';
 
 export interface Chapter {
   id: string;

@@ -22,6 +22,18 @@ const EnvSchema = z.object({
   CLAUDE_MODEL_FAST: z.string().default('haiku'),
   CLAUDE_TIMEOUT_MS: z.coerce.number().default(600_000),
 
+  ELEVENLABS_API_KEY: z.string().optional(),
+  ELEVENLABS_MODEL: z.string().default('eleven_multilingual_v2'),
+  /** Chrome/Chromium para o Remotion; sem ele, o Remotion baixa o chrome-headless-shell. */
+  CHROME_EXECUTABLE: z.string().optional(),
+  /** Onde a API serve os vídeos (/media). */
+  MEDIA_PUBLIC_BASE: z.string().default('http://127.0.0.1:3000'),
+  S3_BUCKET: z.string().optional(),
+  S3_ENDPOINT: z.string().optional(),
+  S3_REGION: z.string().optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
+
   EMBEDDING_MODEL: z.string().default('Xenova/multilingual-e5-small'),
   /** "local" usa transformers.js; "hash" é determinístico, só para testes. */
   EMBEDDING_PROVIDER: z.enum(['local', 'hash']).default('local'),

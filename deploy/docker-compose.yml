@@ -3,6 +3,7 @@
 #     docker compose -f deploy/docker-compose.yml up -d postgres redis
 #   Tudo em containers:
 #     docker compose -f deploy/docker-compose.yml --profile app up -d --build
+#   Com MinIO para os vídeos: acrescente --profile s3
 name: onboarded
 
 services:
@@ -55,9 +56,36 @@ services:
     volumes: ['../onboarded.yaml:/config/onboarded.yaml:ro', 'appdata:/data']
     depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
 
-  # minio (decisão 62) entra no M3, quando houver vídeos e áudios para guardar.
+  # Renderiza os vídeos (ADR 0014): Remotion + Chrome + ffmpeg, separado do worker.
+  worker-render:
+    profiles: [app]
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    command: ['pnpm', '--filter', '@onboarded/worker-render', 'start']
+    env_file: ../.env
+    environment:
+      DATABASE_URL: postgres://onboarded:onboarded@postgres:5432/onboarded
+      REDIS_URL: redis://redis:6379
+      ONBOARDED_CONFIG: /config/onboarded.yaml
+      DATA_DIR: /data
+      CHROME_EXECUTABLE: /usr/bin/chromium
+    volumes: ['../onboarded.yaml:/config/onboarded.yaml:ro', 'appdata:/data']
+    shm_size: 1gb
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
+
+  # Opcional (decisão 62): use com media.storage: s3 e S3_ENDPOINT=http://minio:9000.
+  # Sem ele, vídeos e áudios ficam em DATA_DIR/media e a api serve em /media.
+  minio:
+    profiles: [s3]
+    image: minio/minio:latest
+    command: ['server', '/data', '--console-address', ':9001']
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-onboarded}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:-onboarded-secret}
+    ports: ['127.0.0.1:9000:9000', '127.0.0.1:9001:9001']
+    volumes: [miniodata:/data]
 
 volumes:
   pgdata:
   redisdata:
   appdata:
+  miniodata:

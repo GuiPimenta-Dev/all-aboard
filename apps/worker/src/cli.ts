@@ -1,4 +1,7 @@
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { extractBrandTask } from '@onboarded/llm';
 import { createContainer, createQueue, enqueue, syncSources } from '@onboarded/container';
 import {
   embedPendingSnippets,
@@ -9,6 +12,9 @@ import {
 } from '@onboarded/fontes';
 import {
   chapterToMarkdown,
+  costReport,
+  planVideo,
+  produceVideo,
   detectOutdatedChapters,
   editTrail,
   generateChapter,
@@ -45,6 +51,10 @@ const HELP = `onboarded <comando>
   understood <id>      "entendi" para um Capítulo
   confused <id> --trail <trailId> --note "o que ficou confuso"
   outdated             confere o frescor dos Capítulos e refaz os desatualizados
+
+  video <capítuloId>   faz (ou refaz) o vídeo de um Capítulo pronto e diz onde está o arquivo
+  brand                lê a Identidade visual do site e renderiza uma Cena de prévia
+  cost                 custo médio por Capítulo (narração, LLM, render)
 `;
 
 const { positionals, values } = parseArgs({
@@ -71,7 +81,7 @@ if (!cmd || cmd === 'help') {
   process.exit(0);
 }
 
-const c = await createContainer({ name: 'cli', migrate: true });
+const c = await createContainer({ name: 'cli', migrate: true, videoInline: true });
 const print = (x: unknown) => console.log(JSON.stringify(x, null, 2));
 
 const ICON: Record<string, string> = {
@@ -236,6 +246,69 @@ try {
       if (!r.ok) throw new Error(r.error.message);
       print(r.value);
       for (const id of r.value.outdated) await generateChapter(c.pipeline, id);
+      break;
+    }
+    case 'video': {
+      if (!c.video) throw new Error('vídeo desligado no onboarded.yaml (media.video: false)');
+      const planned = await planVideo(c.pipeline, c.video, rest[0]!);
+      if (!planned.ok) throw new Error(planned.error.message);
+      const produced = await produceVideo(c.pipeline, c.video, planned.value.id);
+      if (!produced.ok) throw new Error(produced.error.message);
+      const v = produced.value;
+      console.log(
+        `vídeo pronto: ${Math.round((v.durationMs ?? 0) / 1000)}s, ${v.scenes.length} Cenas`,
+      );
+      console.log(`arquivo: ${await c.storage.getFile(v.videoKey!)}`);
+      if (!c.env.ELEVENLABS_API_KEY) console.log('(sem ELEVENLABS_API_KEY: vídeo sem voz)');
+      break;
+    }
+    case 'brand': {
+      if (!c.config.organization.website)
+        throw new Error('falta organization.website no onboarded.yaml');
+      const r = await c.deps.llm.run(extractBrandTask, {
+        organization: c.config.organization.name,
+        website: c.config.organization.website,
+      });
+      if (!r.ok) throw new Error(r.error.message);
+      const file = join(c.env.DATA_DIR, 'brand.json');
+      await writeFile(file, JSON.stringify(r.value.output, null, 2));
+      print(r.value.output);
+      console.log(
+        `salvo em ${file}. Ajuste o que quiser em "brand:" no onboarded.yaml (vence o que veio do site).`,
+      );
+      if (c.video) {
+        const { theme } = await c.video.brand('pt-BR');
+        const { RemotionRender } = await import('@onboarded/cenas/render');
+        const preview = await new RemotionRender({
+          workDir: join(c.env.DATA_DIR, 'render'),
+          browserExecutable: c.env.CHROME_EXECUTABLE ?? null,
+        }).renderScene({
+          scene: {
+            type: 'title',
+            data: {
+              kicker: 'Prévia',
+              title: c.config.organization.name,
+              subtitle: 'Assim os Capítulos vão ficar',
+            },
+          },
+          section: 'Identidade visual',
+          theme,
+          audioPath: null,
+          durationMs: 3000,
+        });
+        console.log(`prévia: ${preview.path}`);
+      }
+      break;
+    }
+    case 'cost': {
+      if (!c.video) throw new Error('vídeo desligado');
+      const chapters = await c.learning.listChapters({ status: 'ready' });
+      print(
+        await costReport(
+          c.video,
+          chapters.map((x) => x.id),
+        ),
+      );
       break;
     }
     default:

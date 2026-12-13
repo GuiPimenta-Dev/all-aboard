@@ -1,3 +1,4 @@
+import type { VideoDeps } from './video.js';
 import type {
   EmbeddingPort,
   GraphRepository,
@@ -105,4 +106,9 @@ export interface PipelineDeps {
   research?: (topics: string[]) => Promise<void>;
   /** Até quantas reescritas por Roteiro (ADR 0011). */
   maxRewrites?: number;
+  /**
+   * Vídeo (M3). Com ele, o Capítulo só fica pronto depois do vídeo. `inline` faz o vídeo no
+   * mesmo processo (CLI); sem `inline`, o worker manda o render para o worker-render.
+   */
+  video?: { deps: VideoDeps; inline: boolean };
 }

@@ -26,6 +26,7 @@ import {
   DrizzleGraphRepository,
   DrizzleLearningRepository,
   runMigrations,
+  type Db,
 } from '@onboarded/grafo';
 import {
   extractConceptsTask,
@@ -291,6 +292,54 @@ export class FakeLlm implements LlmPort {
       case 'review-freshness':
       case 'review-didactics':
         return { approved: true, issues: [] };
+      case 'plan-scenes': {
+        const claimIds = [...String(input.script).matchAll(/\((a\d+)\)/g)].map((m) => m[1]!);
+        const [first, ...others] = claimIds;
+        const last = others.pop();
+        return {
+          scenes: [
+            {
+              section: 'why_it_matters',
+              type: 'title',
+              data: {
+                kicker: 'Capítulo',
+                title: 'Media plan',
+                subtitle: 'O que é e por que importa',
+              },
+              narration: 'Vamos falar de media plan.',
+              claimIds: first ? [first] : [],
+            },
+            {
+              section: 'concept',
+              type: 'definition',
+              data: {
+                term: 'Media plan',
+                aliases: ['MP'],
+                definition: 'Reúne os flights de uma campanha.',
+              },
+              narration: 'Um media plan reúne os flights.',
+              claimIds: others,
+            },
+            // Dados inválidos (flow com um passo só): vira slide.
+            {
+              section: 'concept',
+              type: 'flow',
+              data: { heading: 'Fluxo', steps: [{ label: 'só um' }] },
+              narration: 'Um fluxo curto. Com duas frases.',
+              claimIds: [],
+            },
+            {
+              section: 'concept',
+              type: 'checkpoint',
+              data: { question: 'Faz sentido o que é um media plan?' },
+              narration: 'Faz sentido?',
+              claimIds: [],
+            },
+          ],
+          // A última afirmação fica de fora de propósito: o pipeline precisa incluí-la.
+          _forgot: last,
+        };
+      }
       case 'triage-change':
         return { matters: String(input.after).includes('NOVO SENTIDO'), reason: 'mudou o sentido' };
       default:
@@ -304,6 +353,7 @@ export interface World {
   pipeline: PipelineDeps;
   repo: DrizzleGraphRepository;
   learning: DrizzleLearningRepository;
+  db: Db;
   llm: FakeLlm;
   sourceId: string;
   origin: string;
@@ -404,6 +454,7 @@ export const createWorld = async (): Promise<World> => {
     pipeline,
     repo,
     learning,
+    db: conn.db,
     llm,
     sourceId,
     origin,

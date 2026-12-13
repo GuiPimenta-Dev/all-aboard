@@ -7,11 +7,15 @@ const c = await createContainer({ name: 'api', migrate: true });
 await syncSources(c);
 const queue = createQueue(c.env.REDIS_URL);
 
-const learning = new LearningApi(c.pipeline, {
-  plan: async (trailId) => void (await enqueue(queue, 'plan-trail', { trailId })),
-  generate: async (trailId) =>
-    void (await enqueue(queue, 'generate-trail', { trailId }, `trail:${trailId}`)),
-});
+const learning = new LearningApi(
+  c.pipeline,
+  {
+    plan: async (trailId) => void (await enqueue(queue, 'plan-trail', { trailId })),
+    generate: async (trailId) =>
+      void (await enqueue(queue, 'generate-trail', { trailId }, `trail:${trailId}`)),
+  },
+  c.video,
+);
 
 const app = await buildServer(
   new GraphQueries(c.repo, c.embeddings),
@@ -24,7 +28,7 @@ const app = await buildServer(
     },
     research: async () => (await enqueue(queue, 'research', {}, 'research')).id ?? 'ok',
   },
-  { learning },
+  { learning, storage: c.storage },
 );
 
 // Só na máquina local: a Instalação não recebe nada da internet (Grill 3 e 10).

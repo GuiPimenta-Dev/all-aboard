@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./storage": "./src/storage.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",
@@ -17,6 +18,8 @@
     "@onboarded/llm": "workspace:*",
     "@onboarded/shared": "workspace:*",
     "bullmq": "^6.7.14",
-    "@onboarded/pipeline": "workspace:*"
+    "@onboarded/pipeline": "workspace:*",
+    "@onboarded/cenas": "workspace:*",
+    "@aws-sdk/client-s3": "^3.1189.0"
   }
 }

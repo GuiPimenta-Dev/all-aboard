@@ -26,6 +26,7 @@
     "@onboarded/grafo": "workspace:*",
     "@onboarded/llm": "workspace:*",
     "@onboarded/shared": "workspace:*",
-    "drizzle-orm": "^0.45.4"
+    "drizzle-orm": "^0.45.4",
+    "@onboarded/cenas": "workspace:*"
   }
 }

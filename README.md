@@ -54,6 +54,25 @@ Como um Capítulo nasce:
 3. **Revisores** (ADR 0011): fidelidade, atualidade e conflitos, didática e sensibilidade. Até 3 reescritas; o que não passar vira lacuna declarada.
 4. **Frescor** (ADR 0008): cada citação guarda a foto do Trecho. Se ele muda, a triagem decide se importa; se importa, o Capítulo é refeito em todos os idiomas e, até lá, mostra o aviso "isto mudou".
 
+## Vídeo (M3)
+
+Cada Capítulo pronto vira um vídeo (~5 min) feito de Cenas da Biblioteca (`packages/cenas`: título, definição, slide, fluxo, tabela, linha do tempo, código, comparação, checkpoint), renderizadas com Remotion (ADR 0020) e narradas com ElevenLabs.
+
+```bash
+pnpm cli brand                 # lê o site da empresa e salva cores/fonte/logo em DATA_DIR/brand.json (+ prévia)
+pnpm cli video <capítuloId>    # planeja as Cenas, narra, renderiza e monta o MP4
+pnpm cli cost                  # custo por Capítulo: caracteres narrados, LLM e segundos de render
+pnpm dev:render                # worker de render (o worker principal enfileira após cada Capítulo)
+```
+
+- **Cenas** (ADR 0010): a LLM escolhe o tipo e preenche os dados; o Zod valida. Cena inválida vira slide simples, e afirmação do Roteiro que ficou de fora ganha um slide no fim.
+- **Reaproveitamento** (decisão 47): cada Cena tem um hash (tipo + dados + narração + voz + tema). Ao refazer um Capítulo, só as Cenas que mudaram são narradas e renderizadas de novo.
+- **Voz**: `brand.voices` no `onboarded.yaml` escolhe a voz por idioma. Sem `ELEVENLABS_API_KEY` o vídeo sai sem voz, com a duração estimada pelo texto.
+- **Arquivos**: em `DATA_DIR/media`, servidos pela api em `/media` (com Range, para o player). Com `media.storage: s3` vão para S3/MinIO (`--profile s3` no Compose).
+- **Chrome e ffmpeg** são necessários para renderizar. Se a Remotion não conseguir baixar o Chrome dela, aponte `CHROME_EXECUTABLE` para um Chrome/Chromium instalado.
+
+`GET /chapters/:id` traz o vídeo (URL, duração e início de cada Cena) e o MCP `read_chapter` acrescenta o link.
+
 ## Inspecionar o grafo pelo MCP
 
 No Claude Code:
@@ -83,11 +102,13 @@ Ferramentas do grafo: `graph_stats`, `list_sources`, `search`, `find_nodes`, `li
 apps/
   api/          Fastify + MCP (HTTP e stdio)
   worker/       jobs BullMQ e a CLI
+  worker-render/ fila de render: narra, renderiza e monta os vídeos
 packages/
   domain/       entidades e portas, sem dependências (ADR 0015)
   grafo/        Drizzle + Postgres/pgvector (adaptador do GraphRepository)
   fontes/       conectores e casos de uso do M1
-  pipeline/     casos de uso do M2: Pedido → Trilha → Roteiro → Revisores, frescor
+  pipeline/     casos de uso: Pedido → Trilha → Roteiro → Revisores, frescor, vídeo
+  cenas/        Biblioteca de Cenas (React + Zod), Remotion e ffmpeg
   llm/          adaptador `claude -p`, tarefas tipadas com prompts versionados em prompts/, embeddings
   container/    raiz de composição: liga portas a adaptadores
   shared/       env, onboarded.yaml, logger, remoção de segredos
@@ -95,7 +116,7 @@ deploy/         docker-compose.yml e Dockerfile
 docs/           grills, ADRs e glossário
 ```
 
-`web/`, `worker-render/` e `cenas/` (decisão 64) entram no M3 e no M4.
+`web/` (decisão 64) entra no M4.
 
 ## Testes
 

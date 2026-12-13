@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type {
   EmbeddingPort,
@@ -18,9 +18,12 @@ import {
   createDb,
   DrizzleGraphRepository,
   DrizzleLearningRepository,
+  DrizzleVideoRepository,
   runMigrations,
 } from '@onboarded/grafo';
-import type { PipelineDeps } from '@onboarded/pipeline';
+import { sceneCatalog, validateScene } from '@onboarded/cenas';
+import type { PipelineDeps, VideoDeps } from '@onboarded/pipeline';
+import { LocalStorage, S3Storage } from './storage.js';
 import {
   ClaudeCodeLlm,
   HashEmbeddings,
@@ -36,7 +39,11 @@ import {
   reviewSensitivityTask,
   triageChangeTask,
   writeScriptTask,
+  planScenesTask,
+  ElevenLabsNarration,
+  SilentNarration,
 } from '@onboarded/llm';
+import type { RenderPort, StoragePort } from '@onboarded/domain';
 import {
   createLogger,
   loadConfig,
@@ -51,6 +58,8 @@ export interface Container {
   config: Config;
   deps: Deps;
   pipeline: PipelineDeps;
+  video: VideoDeps | null;
+  storage: StoragePort;
   repo: GraphRepository;
   learning: LearningRepository;
   embeddings: EmbeddingPort;
@@ -58,8 +67,11 @@ export interface Container {
 }
 
 /** Raiz de composição: liga cada porta ao seu adaptador (ADR 0015). */
+/** Voz padrão da ElevenLabs (multilíngue) quando o onboarded.yaml não escolhe uma. */
+const DEFAULT_VOICE = '21m00Tcm4TlvDq8ikWAM';
+
 export const createContainer = async (
-  opts: { name: string; migrate?: boolean } = { name: 'onboarded' },
+  opts: { name: string; migrate?: boolean; videoInline?: boolean } = { name: 'onboarded' },
 ): Promise<Container> => {
   const env = loadEnv();
   const config = await loadConfig(resolve(env.ONBOARDED_CONFIG));
@@ -133,7 +145,63 @@ export const createContainer = async (
     },
   };
 
-  return { env, config, deps, pipeline, repo, learning, embeddings, close };
+  // ---------------------------------------------------------------- vídeo (M3)
+  const workDir = join(env.DATA_DIR, 'render');
+  mkdirSync(workDir, { recursive: true });
+  const storage: StoragePort =
+    config.media.storage === 's3' && env.S3_BUCKET
+      ? new S3Storage(env.S3_BUCKET, join(env.DATA_DIR, 'cache'), {
+          endpoint: env.S3_ENDPOINT,
+          region: env.S3_REGION,
+          accessKeyId: env.S3_ACCESS_KEY_ID,
+          secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+          publicBase: env.MEDIA_PUBLIC_BASE,
+        })
+      : new LocalStorage(join(env.DATA_DIR, 'media'), env.MEDIA_PUBLIC_BASE);
+
+  // O Remotion só é carregado quando alguém renderiza (a API e o MCP não precisam dele).
+  let renderer: Promise<RenderPort> | null = null;
+  const loadRenderer = () =>
+    (renderer ??= import('@onboarded/cenas/render').then(
+      (m) => new m.RemotionRender({ workDir, browserExecutable: env.CHROME_EXECUTABLE ?? null }),
+    ));
+  const render: RenderPort = {
+    renderScene: async (i) => (await loadRenderer()).renderScene(i),
+    concat: async (p) => (await loadRenderer()).concat(p),
+  };
+
+  const brandFile = join(env.DATA_DIR, 'brand.json');
+  const video: VideoDeps | null = config.media.video
+    ? {
+        videos: new DrizzleVideoRepository(db),
+        narration: env.ELEVENLABS_API_KEY
+          ? new ElevenLabsNarration(env.ELEVENLABS_API_KEY, env.ELEVENLABS_MODEL)
+          : new SilentNarration(),
+        render,
+        storage,
+        planScenes: planScenesTask,
+        library: { catalog: sceneCatalog(), validate: validateScene },
+        workDir,
+        brand: async (language) => {
+          // onboarded.yaml vence o que foi lido do site (brand.json), que vence o padrão.
+          const fromSite = existsSync(brandFile)
+            ? (JSON.parse(readFileSync(brandFile, 'utf8')) as Record<string, unknown>)
+            : {};
+          const { voices, ...fromConfig } = config.brand;
+          const theme = {
+            organization: organization.name,
+            ...fromSite,
+            ...Object.fromEntries(Object.entries(fromConfig).filter(([, v]) => v)),
+          };
+          const voiceId =
+            voices[language] ?? voices[language.slice(0, 2)] ?? voices.default ?? DEFAULT_VOICE;
+          return { theme, voiceId };
+        },
+      }
+    : null;
+  if (video) pipeline.video = { deps: video, inline: opts.videoInline ?? false };
+
+  return { env, config, deps, pipeline, video, storage, repo, learning, embeddings, close };
 };
 
 /** Grava no banco as Fontes declaradas no onboarded.yaml (ADR 0007: só entra o que você escolhe). */

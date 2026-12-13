@@ -2,7 +2,9 @@ import { Worker, type Job } from 'bullmq';
 import {
   createContainer,
   createQueue,
+  createRenderQueue,
   enqueue,
+  enqueueRender,
   QUEUE_NAME,
   redisConnection,
   syncSources,
@@ -22,6 +24,7 @@ import {
   detectOutdatedChapters,
   generateChapter,
   pendingChapters,
+  planVideo,
   refreshTrailStatus,
 } from '@onboarded/pipeline';
 import { allSourceNodeIds } from './pipeline.js';
@@ -32,6 +35,7 @@ import { allSourceNodeIds } from './pipeline.js';
  */
 const c = await createContainer({ name: 'worker', migrate: true });
 const queue = createQueue(c.env.REDIS_URL);
+const renderQueue = createRenderQueue(c.env.REDIS_URL);
 const log = c.deps.logger;
 
 await syncSources(c);
@@ -96,8 +100,17 @@ const handlers: { [N in JobName]: (data: JobData[N]) => Promise<unknown> } = {
   },
   'generate-chapter': async ({ chapterId }) => {
     const r = await generateChapter(c.pipeline, chapterId);
+    // Vídeo ligado: Roteiro aprovado → Cenas (aqui) → narração e render (worker-render).
+    if (r.ok && c.video)
+      await enqueue(queue, 'plan-video', { chapterId }, `plan-video:${chapterId}`);
     for (const t of await c.learning.trailsWithChapter(chapterId))
       await refreshTrailStatus(c.pipeline, t.id);
+    return r;
+  },
+  'plan-video': async ({ chapterId }) => {
+    if (!c.video) return null;
+    const r = await planVideo(c.pipeline, c.video, chapterId);
+    if (r.ok) await enqueueRender(renderQueue, { videoId: r.value.id });
     return r;
   },
   'detect-outdated': async () => {
@@ -138,6 +151,7 @@ log.info('worker pronto', { scan: c.config.schedule.scan, research: c.config.sch
 const shutdown = async () => {
   await worker.close();
   await queue.close();
+  await renderQueue.close();
   await c.close();
   process.exit(0);
 };

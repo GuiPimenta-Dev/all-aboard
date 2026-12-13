@@ -13,7 +13,8 @@ export type JobName =
   | 'plan-trail'
   | 'generate-trail'
   | 'generate-chapter'
-  | 'detect-outdated';
+  | 'detect-outdated'
+  | 'plan-video';
 
 export interface JobData {
   'scan-all': Record<string, never>;
@@ -27,7 +28,24 @@ export interface JobData {
   'generate-trail': { trailId: string };
   'generate-chapter': { chapterId: string };
   'detect-outdated': Record<string, never>;
+  'plan-video': { chapterId: string };
 }
+
+/** Fila do worker-render (imagem própria, decisão 59): narração, render e montagem. */
+export const RENDER_QUEUE_NAME = 'onboarded-render';
+export interface RenderJobData {
+  'produce-video': { videoId: string };
+}
+export const createRenderQueue = (redisUrl: string) =>
+  new Queue(RENDER_QUEUE_NAME, { connection: redisConnection(redisUrl) });
+export const enqueueRender = async (queue: Queue, data: RenderJobData['produce-video']) =>
+  queue.add('produce-video', data, {
+    attempts: 2,
+    backoff: { type: 'exponential', delay: 60_000 },
+    removeOnComplete: 200,
+    removeOnFail: 500,
+    deduplication: { id: `video:${data.videoId}` },
+  });
 
 export const redisConnection = (url: string): ConnectionOptions => {
   const u = new URL(url);

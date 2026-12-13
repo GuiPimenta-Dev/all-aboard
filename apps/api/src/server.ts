@@ -8,7 +8,9 @@ import {
 } from 'fastify-type-provider-zod';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
-import { NODE_KINDS, type NodeKind } from '@onboarded/domain';
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import { NODE_KINDS, type NodeKind, type StoragePort } from '@onboarded/domain';
 import { createMcpServer, type McpActions } from './mcp.js';
 import type { GraphQueries } from './queries.js';
 import type { LearningApi } from './learning.js';
@@ -19,7 +21,7 @@ const Kind = z.enum(NODE_KINDS as [NodeKind, ...NodeKind[]]);
 export const buildServer = async (
   q: GraphQueries,
   actions: McpActions = {},
-  opts: { logger?: boolean; learning?: LearningApi } = {},
+  opts: { logger?: boolean; learning?: LearningApi; storage?: StoragePort } = {},
 ): Promise<FastifyInstance> => {
   const app = Fastify({ logger: opts.logger ?? true }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
@@ -173,6 +175,35 @@ export const buildServer = async (
       },
       async (req) => learning.feedback(req.params.id, req.body),
     );
+  }
+
+  // Vídeos e áudios (armazenamento local ou S3), com suporte a Range para o player.
+  if (opts.storage) {
+    const storage = opts.storage;
+    app.get('/media/*', { schema: { hide: true } }, async (req, reply) => {
+      const key = (req.params as { '*': string })['*'];
+      if (!key || key.includes('..') || !(await storage.exists(key)))
+        return reply.code(404).send({ error: 'não encontrado' });
+      const file = await storage.getFile(key);
+      const size = (await stat(file)).size;
+      const type = key.endsWith('.mp3')
+        ? 'audio/mpeg'
+        : key.endsWith('.mp4')
+          ? 'video/mp4'
+          : 'application/octet-stream';
+      reply.header('accept-ranges', 'bytes').header('content-type', type);
+      const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+      if (!range) return reply.header('content-length', size).send(createReadStream(file));
+      const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+      const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+      if (start >= size || start > end)
+        return reply.code(416).header('content-range', `bytes */${size}`).send();
+      return reply
+        .code(206)
+        .header('content-range', `bytes ${start}-${end}/${size}`)
+        .header('content-length', end - start + 1)
+        .send(createReadStream(file, { start, end }));
+    });
   }
 
   // MCP por Streamable HTTP, sem sessão: um servidor por requisição.

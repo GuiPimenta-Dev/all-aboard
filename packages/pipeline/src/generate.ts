@@ -14,6 +14,7 @@ import {
   type Snippet,
 } from '@onboarded/domain';
 import { gatherEvidence, subjectTitle } from './evidence.js';
+import { planVideo, produceVideo } from './video.js';
 import type { EvidenceRef, PipelineDeps, ReviewOut, ScriptDraft } from './types.js';
 
 /** Cria (ou acha) o Capítulo de um assunto num idioma, com seu nó no grafo ligado ao Conceito (ADR 0008). */
@@ -275,7 +276,11 @@ export const generateChapter = async (
 
   await learning.saveVersion({ chapterId, script, reviews: allReviews, attempts, citations });
   await learning.addRejections(chapterId, rejections);
-  await learning.updateChapter(chapterId, { status: 'ready', statusReason: null });
+  // Com vídeo ligado, o Capítulo segue para Cenas → narração → render antes de ficar pronto.
+  await learning.updateChapter(chapterId, {
+    status: deps.video ? 'scenes' : 'ready',
+    statusReason: null,
+  });
   await deps.graph.upsertNode({
     kind: 'chapter',
     key: (await deps.graph.getNode(chapter.nodeId))!.key,
@@ -283,12 +288,19 @@ export const generateChapter = async (
   });
 
   const claims = script.sections.reduce((n, s) => n + s.claims.length, 0);
-  logger.info('Capítulo pronto', {
+  logger.info('Roteiro aprovado', {
     chapter: script.title,
     attempts,
     rejections,
     claims,
     gaps: gaps.length,
   });
+  // CLI: o vídeo é feito aqui mesmo. Worker: o job plan-video cuida disso.
+  if (deps.video?.inline) {
+    const planned = await planVideo(deps, deps.video.deps, chapterId);
+    if (!planned.ok) return planned;
+    const produced = await produceVideo(deps, deps.video.deps, planned.value.id);
+    if (!produced.ok) return produced;
+  }
   return ok({ chapterId, attempts, rejections, claims, gaps: gaps.length });
 };

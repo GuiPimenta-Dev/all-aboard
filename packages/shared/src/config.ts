@@ -60,6 +60,28 @@ export const ConfigSchema = z.object({
       research: z.string().default('0 6 * * 1'),
     })
     .prefault({}),
+  /** Vídeo (M3). Sem ELEVENLABS_API_KEY o vídeo sai sem voz. */
+  media: z
+    .object({
+      video: z.boolean().default(true),
+      storage: z.enum(['local', 's3']).default('local'),
+    })
+    .prefault({}),
+  /** Identidade visual (decisão 36). O que faltar vem de `pnpm cli brand` (lido do site) ou do padrão. */
+  brand: z
+    .object({
+      primary: z.string().optional(),
+      accent: z.string().optional(),
+      background: z.string().optional(),
+      surface: z.string().optional(),
+      text: z.string().optional(),
+      muted: z.string().optional(),
+      fontFamily: z.string().optional(),
+      logoUrl: z.string().optional(),
+      /** Voz da ElevenLabs por idioma (decisão 48). "default" vale para os outros. */
+      voices: z.record(z.string(), z.string()).default({}),
+    })
+    .prefault({}),
   ingest: z
     .object({
       maxFileBytes: z.number().default(200_000),

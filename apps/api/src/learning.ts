@@ -6,6 +6,7 @@ import {
   trailProgress,
   welcomeTrail,
   type PipelineDeps,
+  type VideoDeps,
 } from '@onboarded/pipeline';
 
 export interface LearningJobs {
@@ -18,7 +19,44 @@ export class LearningApi {
   constructor(
     private readonly deps: PipelineDeps,
     private readonly jobs: LearningJobs,
+    private readonly video: VideoDeps | null = null,
   ) {}
+
+  private async videoView(chapterId: string, versionId: string | null) {
+    if (!this.video || !versionId) return null;
+    const v =
+      (await this.video.videos.videoOfVersion(versionId)) ??
+      (await this.video.videos.latestVideoOfChapter(chapterId));
+    if (!v) return null;
+    return {
+      status: v.status,
+      statusReason: v.statusReason,
+      url: v.videoKey ? await this.video.storage.url(v.videoKey) : null,
+      durationMs: v.durationMs,
+      // Cada Cena com o início no vídeo e os Trechos que usa: base das checagens e da página do M4.
+      scenes: v.scenes.reduce<
+        Array<{
+          index: number;
+          type: string;
+          section: string;
+          startMs: number;
+          durationMs: number | null;
+          snippetIds: string[];
+        }>
+      >((acc, s) => {
+        const prev = acc.at(-1);
+        acc.push({
+          index: s.index,
+          type: s.type,
+          section: s.section,
+          startMs: prev ? prev.startMs + (prev.durationMs ?? 0) : 0,
+          durationMs: s.durationMs,
+          snippetIds: s.snippetIds,
+        });
+        return acc;
+      }, []),
+    };
+  }
 
   async trails() {
     return (await this.deps.learning.listTrails()).map((t) => ({
@@ -84,6 +122,7 @@ export class LearningApi {
       },
       markdown: version ? chapterToMarkdown(ch, version, citations) : null,
       script: version?.script ?? null,
+      video: await this.videoView(ch.id, ch.currentVersionId),
       citations: citations.map((c) => ({
         snippetId: c.snippetId,
         locator: c.locator,

@@ -242,3 +242,40 @@ export const chapterFeedback = pgTable('chapter_feedback', {
   note: text('note'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// ---------------------------------------------------------------- M3: vídeo
+
+export const chapterVideos = pgTable(
+  'chapter_videos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    chapterId: uuid('chapter_id')
+      .notNull()
+      .references(() => chapters.id, { onDelete: 'cascade' }),
+    versionId: uuid('version_id')
+      .notNull()
+      .references(() => chapterVersions.id, { onDelete: 'cascade' }),
+    language: text('language').notNull(),
+    status: text('status').notNull(),
+    statusReason: text('status_reason'),
+    scenes: jsonb('scenes').notNull().default([]),
+    videoKey: text('video_key'),
+    durationMs: integer('duration_ms'),
+    cost: jsonb('cost').notNull().default({ narrationChars: 0, llmUsd: 0, renderSeconds: 0 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('chapter_videos_version_uq').on(t.versionId),
+    index('chapter_videos_chapter_idx').on(t.chapterId),
+  ],
+);
+
+/** Cena já produzida, pelo hash do que a define: reaproveitada entre versões e Capítulos (decisão 50). */
+export const sceneAssets = pgTable('scene_assets', {
+  hash: text('hash').primaryKey(),
+  audioKey: text('audio_key'),
+  videoKey: text('video_key').notNull(),
+  durationMs: integer('duration_ms').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});

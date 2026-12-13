@@ -16,7 +16,8 @@
     "dev:api": "pnpm --filter @onboarded/api dev",
     "dev:worker": "pnpm --filter @onboarded/worker dev",
     "cli": "pnpm --silent --filter @onboarded/worker cli",
-    "mcp": "pnpm --silent --filter @onboarded/api mcp"
+    "mcp": "pnpm --silent --filter @onboarded/api mcp",
+    "dev:render": "pnpm --filter @onboarded/worker-render dev"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",
