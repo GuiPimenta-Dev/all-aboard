@@ -1,0 +1,30 @@
+import { createContainer, createQueue, enqueue, syncSources } from '@onboarded/container';
+import { buildServer } from './server.js';
+import { GraphQueries } from './queries.js';
+
+const c = await createContainer({ name: 'api', migrate: true });
+await syncSources(c);
+const queue = createQueue(c.env.REDIS_URL);
+
+const app = await buildServer(new GraphQueries(c.repo, c.embeddings), {
+  scan: async (source) => {
+    if (!source) return (await enqueue(queue, 'scan-all', {})).id ?? 'ok';
+    const s = (await c.repo.listSources()).find((x) => x.name === source || x.id === source);
+    if (!s) throw new Error(`Fonte "${source}" não existe`);
+    return (await enqueue(queue, 'scan-source', { sourceId: s.id }, `scan:${s.id}`)).id ?? 'ok';
+  },
+  research: async () => (await enqueue(queue, 'research', {}, 'research')).id ?? 'ok',
+});
+
+// Só na máquina local: a Instalação não recebe nada da internet (Grill 3 e 10).
+const host = process.env.API_HOST ?? '127.0.0.1';
+await app.listen({ port: c.env.API_PORT, host });
+
+const shutdown = async () => {
+  await app.close();
+  await queue.close();
+  await c.close();
+  process.exit(0);
+};
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

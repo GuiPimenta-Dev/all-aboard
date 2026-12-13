@@ -6,7 +6,12 @@ export interface CodeownersRule {
   owners: string[];
 }
 
-export const CODEOWNERS_PATHS = ['CODEOWNERS', '.github/CODEOWNERS', 'docs/CODEOWNERS', '.gitlab/CODEOWNERS'];
+export const CODEOWNERS_PATHS = [
+  'CODEOWNERS',
+  '.github/CODEOWNERS',
+  'docs/CODEOWNERS',
+  '.gitlab/CODEOWNERS',
+];
 
 export const parseCodeowners = (content: string): CodeownersRule[] =>
   content.split('\n').flatMap((raw, i) => {
@@ -28,7 +33,8 @@ const matcher = (pattern: string): ((path: string) => boolean) => {
     if (re.test(path)) return !dirOnly;
     // Padrão casa uma pasta ancestral.
     const parts = path.split('/');
-    for (let i = parts.length - 1; i > 0; i--) if (re.test(parts.slice(0, i).join('/'))) return true;
+    for (let i = parts.length - 1; i > 0; i--)
+      if (re.test(parts.slice(0, i).join('/'))) return true;
     return false;
   };
 };
@@ -42,4 +48,6 @@ export const ownersOf = (path: string, rules: CodeownersRule[]): CodeownersRule 
 
 /** "@org/time" é Time; "@pessoa" e e-mails são Pessoas (só por dentro). */
 export const classifyOwner = (owner: string): { kind: 'team' | 'person'; name: string } =>
-  owner.startsWith('@') && owner.includes('/') ? { kind: 'team', name: owner.slice(1) } : { kind: 'person', name: owner.replace(/^@/, '') };
+  owner.startsWith('@') && owner.includes('/')
+    ? { kind: 'team', name: owner.slice(1) }
+    : { kind: 'person', name: owner.replace(/^@/, '') };

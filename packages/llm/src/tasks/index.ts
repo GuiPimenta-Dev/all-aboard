@@ -29,7 +29,11 @@ export const ExtractConceptsOutput = z.object({
 });
 
 const extractPrompt = loadPrompt('extract-concepts');
-export const extractConceptsTask: LlmTask<z.input<typeof ExtractConceptsInput>, z.infer<typeof ExtractConceptsOutput>, z.infer<typeof ExtractConceptsInput>> = {
+export const extractConceptsTask: LlmTask<
+  z.input<typeof ExtractConceptsInput>,
+  z.infer<typeof ExtractConceptsOutput>,
+  z.infer<typeof ExtractConceptsInput>
+> = {
   name: 'extract-concepts',
   version: extractPrompt.version,
   tier: 'strong',
@@ -41,7 +45,9 @@ export const extractConceptsTask: LlmTask<z.input<typeof ExtractConceptsInput>, 
       sourceKind: i.sourceKind,
       sourceName: i.sourceName,
       maxConcepts: String(i.maxConcepts),
-      knownConcepts: i.knownConcepts.length ? i.knownConcepts.map((c) => `- ${c}`).join('\n') : '(nenhum ainda)',
+      knownConcepts: i.knownConcepts.length
+        ? i.knownConcepts.map((c) => `- ${c}`).join('\n')
+        : '(nenhum ainda)',
       snippets: renderSnippets(i.snippets),
     }),
 };
@@ -50,15 +56,32 @@ export const extractConceptsTask: LlmTask<z.input<typeof ExtractConceptsInput>, 
 
 export const MergeConceptsInput = z.object({
   organization: z.string(),
-  concepts: z.array(z.object({ id: z.string(), name: z.string(), aliases: z.array(z.string()), definition: z.string().nullable() })),
+  concepts: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      aliases: z.array(z.string()),
+      definition: z.string().nullable(),
+    }),
+  ),
 });
 
 export const MergeConceptsOutput = z.object({
-  groups: z.array(z.object({ keepId: z.string(), mergeIds: z.array(z.string()).min(1), canonicalName: z.string() })),
+  groups: z.array(
+    z.object({
+      keepId: z.string(),
+      mergeIds: z.array(z.string()).min(1),
+      canonicalName: z.string(),
+    }),
+  ),
 });
 
 const mergePrompt = loadPrompt('merge-concepts');
-export const mergeConceptsTask: LlmTask<z.input<typeof MergeConceptsInput>, z.infer<typeof MergeConceptsOutput>, z.infer<typeof MergeConceptsInput>> = {
+export const mergeConceptsTask: LlmTask<
+  z.input<typeof MergeConceptsInput>,
+  z.infer<typeof MergeConceptsOutput>,
+  z.infer<typeof MergeConceptsInput>
+> = {
   name: 'merge-concepts',
   version: mergePrompt.version,
   tier: 'fast',
@@ -68,7 +91,10 @@ export const mergeConceptsTask: LlmTask<z.input<typeof MergeConceptsInput>, z.in
     fill(mergePrompt.template, {
       organization: i.organization,
       concepts: i.concepts
-        .map((c) => `- id=${c.id} | ${c.name}${c.aliases.length ? ` (também: ${c.aliases.join(', ')})` : ''} | ${c.definition ?? ''}`)
+        .map(
+          (c) =>
+            `- id=${c.id} | ${c.name}${c.aliases.length ? ` (também: ${c.aliases.join(', ')})` : ''} | ${c.definition ?? ''}`,
+        )
         .join('\n'),
     }),
 };
@@ -78,18 +104,32 @@ export const mergeConceptsTask: LlmTask<z.input<typeof MergeConceptsInput>, z.in
 export const LinkPrerequisitesInput = z.object({
   organization: z.string(),
   concepts: z.array(
-    z.object({ id: z.string(), name: z.string(), definition: z.string().nullable(), snippets: z.array(SnippetRef) }),
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      definition: z.string().nullable(),
+      snippets: z.array(SnippetRef),
+    }),
   ),
 });
 
 export const LinkPrerequisitesOutput = z.object({
   prerequisites: z.array(
-    z.object({ beforeId: z.string(), afterId: z.string(), snippetId: z.string(), rationale: z.string() }),
+    z.object({
+      beforeId: z.string(),
+      afterId: z.string(),
+      snippetId: z.string(),
+      rationale: z.string(),
+    }),
   ),
 });
 
 const prereqPrompt = loadPrompt('link-prerequisites');
-export const linkPrerequisitesTask: LlmTask<z.input<typeof LinkPrerequisitesInput>, z.infer<typeof LinkPrerequisitesOutput>, z.infer<typeof LinkPrerequisitesInput>> = {
+export const linkPrerequisitesTask: LlmTask<
+  z.input<typeof LinkPrerequisitesInput>,
+  z.infer<typeof LinkPrerequisitesOutput>,
+  z.infer<typeof LinkPrerequisitesInput>
+> = {
   name: 'link-prerequisites',
   version: prereqPrompt.version,
   tier: 'strong',
@@ -99,7 +139,9 @@ export const linkPrerequisitesTask: LlmTask<z.input<typeof LinkPrerequisitesInpu
     fill(prereqPrompt.template, {
       organization: i.organization,
       concepts: i.concepts
-        .map((c) => `## ${c.name} (id=${c.id})\n${c.definition ?? ''}\n${renderSnippets(c.snippets)}`)
+        .map(
+          (c) => `## ${c.name} (id=${c.id})\n${c.definition ?? ''}\n${renderSnippets(c.snippets)}`,
+        )
         .join('\n\n'),
     }),
 };
@@ -118,7 +160,16 @@ export const ResearchOutput = z.object({
     z.object({
       url: z.string().url(),
       title: z.string(),
-      category: z.enum(['company', 'product', 'market', 'competitor', 'news', 'review', 'glossary', 'other']),
+      category: z.enum([
+        'company',
+        'product',
+        'market',
+        'competitor',
+        'news',
+        'review',
+        'glossary',
+        'other',
+      ]),
       excerpts: z.array(z.object({ text: z.string().min(1), about: z.string() })).min(1),
     }),
   ),
@@ -134,7 +185,11 @@ export const ResearchOutput = z.object({
 });
 
 const researchPrompt = loadPrompt('research-organization');
-export const researchTask: LlmTask<z.input<typeof ResearchInput>, z.infer<typeof ResearchOutput>, z.infer<typeof ResearchInput>> = {
+export const researchTask: LlmTask<
+  z.input<typeof ResearchInput>,
+  z.infer<typeof ResearchOutput>,
+  z.infer<typeof ResearchInput>
+> = {
   name: 'research-organization',
   version: researchPrompt.version,
   tier: 'strong',
@@ -145,7 +200,9 @@ export const researchTask: LlmTask<z.input<typeof ResearchInput>, z.infer<typeof
     fill(researchPrompt.template, {
       organization: i.organization,
       website: i.website ?? '(não informado: ache o site oficial)',
-      unexplainedConcepts: i.unexplainedConcepts.length ? i.unexplainedConcepts.join(', ') : '(nenhum)',
+      unexplainedConcepts: i.unexplainedConcepts.length
+        ? i.unexplainedConcepts.join(', ')
+        : '(nenhum)',
       maxPages: String(i.maxPages),
     }),
 };

@@ -27,7 +27,8 @@ export const chunkCode = (content: string, maxLines = 60): Chunk[] => {
     }
     let text = lines.slice(start, end).join('\n');
     if (text.length > MAX_CHARS * 2) text = text.slice(0, MAX_CHARS * 2);
-    if (text.trim()) chunks.push({ anchor: `#L${start + 1}-L${end}`, text, startLine: start + 1, endLine: end });
+    if (text.trim())
+      chunks.push({ anchor: `#L${start + 1}-L${end}`, text, startLine: start + 1, endLine: end });
     start = end;
   }
   return chunks;
@@ -71,7 +72,12 @@ export const chunkMarkdown = (content: string): Chunk[] => {
     seen.set(base, n + 1);
     if (n) base = `${base}-${n + 1}`;
     if (text.length <= MAX_CHARS) {
-      chunks.push({ anchor: `#${base}`, text, startLine: s.start, endLine: s.start + s.lines.length - 1 });
+      chunks.push({
+        anchor: `#${base}`,
+        text,
+        startLine: s.start,
+        endLine: s.start + s.lines.length - 1,
+      });
     } else {
       const paras = text.split(/\n{2,}/);
       let buf = '';
@@ -89,20 +95,34 @@ export const chunkMarkdown = (content: string): Chunk[] => {
   return chunks;
 };
 
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+const ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+};
 
 /** HTML (ex.: Confluence storage) para texto com títulos em Markdown. */
 export const htmlToText = (html: string): string =>
   html
     .replace(/<(script|style)[\s\S]*?<\/\1>/gi, '')
-    .replace(/<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi, (_m, n: string, t: string) => `\n\n${'#'.repeat(Number(n))} ${t}\n\n`)
+    .replace(
+      /<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi,
+      (_m, n: string, t: string) => `\n\n${'#'.repeat(Number(n))} ${t}\n\n`,
+    )
     .replace(/<li[^>]*>/gi, '\n- ')
     .replace(/<\/(p|div|tr|li|ul|ol|table|blockquote|pre)>/gi, '\n')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/t[dh]>/gi, ' | ')
     .replace(/<[^>]+>/g, '')
     .replace(/&(#\d+|#x[0-9a-f]+|\w+);/gi, (m, e: string) =>
-      e.startsWith('#x') ? String.fromCodePoint(parseInt(e.slice(2), 16)) : e.startsWith('#') ? String.fromCodePoint(Number(e.slice(1))) : (ENTITIES[e.toLowerCase()] ?? m),
+      e.startsWith('#x')
+        ? String.fromCodePoint(parseInt(e.slice(2), 16))
+        : e.startsWith('#')
+          ? String.fromCodePoint(Number(e.slice(1)))
+          : (ENTITIES[e.toLowerCase()] ?? m),
     )
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
@@ -153,6 +173,8 @@ export const findTicketKeys = (text: string): string[] => {
 };
 
 /** Ids de work item do Azure Boards citados (AB#123). */
-export const findAzureWorkItems = (text: string): string[] => [...new Set([...text.matchAll(/\bAB#(\d+)\b/g)].map((m) => m[1]!))];
+export const findAzureWorkItems = (text: string): string[] => [
+  ...new Set([...text.matchAll(/\bAB#(\d+)\b/g)].map((m) => m[1]!)),
+];
 
 export const ticketKey = (key: string): string => `ticket:${key.toUpperCase()}`;

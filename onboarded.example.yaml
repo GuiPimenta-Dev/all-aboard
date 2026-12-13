@@ -1,0 +1,37 @@
+# Copie para onboarded.yaml. Só entra no grafo o que estiver aqui (ADR 0007).
+# Segredos (tokens) ficam no .env, nunca aqui (decisão 79).
+organization:
+  name: Monks
+  website: https://www.monks.com
+  myTeam: monks/media-delivery # o seu Time, como aparece no CODEOWNERS
+
+sources:
+  - kind: github
+    repo: minha-org/ad-platform
+    # branch: main
+  # - kind: gitlab
+  #   project: grupo/subgrupo/projeto
+  #   host: gitlab.com
+  # - kind: azure_devops
+  #   organization: minha-org
+  #   project: Media
+  #   repo: trafficking-api   # sem repo, só o Azure Boards
+  #   boards: true
+  # - kind: jira
+  #   site: minha-org.atlassian.net
+  #   project: MD
+  # - kind: linear
+  #   team: ENG
+  # - kind: confluence
+  #   site: minha-org.atlassian.net
+  #   space: MD
+
+schedule:
+  scan: '0 * * * *' # varredura de hora em hora (decisão 20)
+  research: '0 6 * * 1' # Pesquisador toda segunda às 6h
+
+ingest:
+  maxFileBytes: 200000
+  maxPullRequests: 300
+  maxTickets: 1000
+  exclude: ['**/*.test.ts', '**/__mocks__/**']

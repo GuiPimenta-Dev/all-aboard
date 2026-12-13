@@ -1,4 +1,11 @@
-import { conceptKey, ok, slugify, type GraphNode, type Result, type Snippet } from '@onboarded/domain';
+import {
+  conceptKey,
+  ok,
+  slugify,
+  type GraphNode,
+  type Result,
+  type Snippet,
+} from '@onboarded/domain';
 import { sha256 } from '@onboarded/shared';
 import type { Deps } from './types.js';
 
@@ -20,7 +27,9 @@ const domainScore = (s: Snippet): number => {
 /** Trechos de um nó que vão para a LLM: tudo de docs/tickets/PRs; amostra do código de um Módulo. */
 const pickSnippets = (node: GraphNode, snippets: Snippet[]): Snippet[] => {
   if (node.kind !== 'module') return snippets;
-  const sorted = [...snippets].sort((a, b) => domainScore(b) - domainScore(a) || a.locator.localeCompare(b.locator));
+  const sorted = [...snippets].sort(
+    (a, b) => domainScore(b) - domainScore(a) || a.locator.localeCompare(b.locator),
+  );
   const out: Snippet[] = [];
   let size = 0;
   for (const s of sorted) {
@@ -43,7 +52,10 @@ export interface ExtractReport {
  * Extrai Conceitos dos nós indicados (ADR 0005): cada Conceito nasce ligado ao Trecho que o
  * explica ou implementa. Roda de novo sem duplicar: as ligações da extração de cada nó são refeitas.
  */
-export const extractConcepts = async (deps: Deps, nodeIds: string[]): Promise<Result<ExtractReport>> => {
+export const extractConcepts = async (
+  deps: Deps,
+  nodeIds: string[],
+): Promise<Result<ExtractReport>> => {
   const { repo, llm, tasks, logger, organization } = deps;
   const report: ExtractReport = { batches: 0, skipped: 0, concepts: 0, edges: 0, failures: [] };
 
@@ -52,7 +64,14 @@ export const extractConcepts = async (deps: Deps, nodeIds: string[]): Promise<Re
   const bySource = new Map<string, Array<{ node: GraphNode; snippets: Snippet[] }>>();
   for (const id of nodeIds) {
     const node = await repo.getNode(id);
-    if (!node || node.kind === 'concept' || node.kind === 'team' || node.kind === 'person' || !node.sourceId) continue;
+    if (
+      !node ||
+      node.kind === 'concept' ||
+      node.kind === 'team' ||
+      node.kind === 'person' ||
+      !node.sourceId
+    )
+      continue;
     const snippets = pickSnippets(node, await repo.snippetsOfNode(id));
     if (!snippets.length) continue;
     const list = bySource.get(node.sourceId) ?? [];
@@ -76,10 +95,17 @@ export const extractConcepts = async (deps: Deps, nodeIds: string[]): Promise<Re
 
     for (const batch of batches.filter((b) => b.length)) {
       const snippets = batch.flatMap((e) => e.snippets);
-      const subjectKey = batch.map((e) => e.node.id).sort().join(',');
+      const subjectKey = batch
+        .map((e) => e.node.id)
+        .sort()
+        .join(',');
       const inputHash = sha256(snippets.map((s) => s.contentHash).join(','));
       const last = await repo.lastLlmRun(tasks.extractConcepts.name, subjectKey);
-      if (last && last.inputHash === inputHash && last.promptVersion === tasks.extractConcepts.version) {
+      if (
+        last &&
+        last.inputHash === inputHash &&
+        last.promptVersion === tasks.extractConcepts.version
+      ) {
         report.skipped++;
         continue;
       }
@@ -96,7 +122,10 @@ export const extractConcepts = async (deps: Deps, nodeIds: string[]): Promise<Re
       });
       report.batches++;
       if (!run.ok) {
-        logger.warn('extração de Conceitos falhou', { error: run.error.message, nodes: batch.length });
+        logger.warn('extração de Conceitos falhou', {
+          error: run.error.message,
+          nodes: batch.length,
+        });
         report.failures.push({ nodeIds: batch.map((e) => e.node.id), error: run.error.message });
         continue;
       }
@@ -157,12 +186,13 @@ export const upsertConcept = async (
   // Procura também por sinônimo, para não criar um Conceito repetido.
   const existing =
     (await repo.findNodeByKey('concept', key)) ??
-    (await repo.searchNodesByName(name, 'concept', 5)).find(
-      (n) => slugify(n.name) === slugify(name) || n.aliases.some((a) => slugify(a) === slugify(name)),
+    (await repo.searchNodesByName(name, 'concept', 5)).find((n) =>
+      [n.name, ...n.aliases].some((a) => normalizeConceptName(a) === normalizeConceptName(name)),
     ) ??
     null;
   const prev = existing?.attributes.definitionOrigin as string | undefined;
-  const keepDefinition = existing?.summary && (origin === 'public' || (prev === 'internal' && origin === 'internal'));
+  const keepDefinition =
+    existing?.summary && (origin === 'public' || (prev === 'internal' && origin === 'internal'));
   return repo.upsertNode({
     kind: 'concept',
     key: existing?.key ?? key,
@@ -172,6 +202,13 @@ export const upsertConcept = async (
     attributes: keepDefinition ? {} : { definitionOrigin: origin },
   });
 };
+
+/** Forma normalizada de um nome para fusão sem LLM: sem acento, caixa, pontuação e plural simples. */
+export const normalizeConceptName = (name: string): string =>
+  slugify(name)
+    .split('-')
+    .map((w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w))
+    .join('-');
 
 export interface MergeReport {
   deterministic: number;
@@ -188,8 +225,10 @@ export const mergeConcepts = async (deps: Deps): Promise<Result<MergeReport>> =>
   const bySlug = new Map<string, GraphNode>();
   const absorbed = new Set<string>();
   for (const c of all) {
-    const slugs = [c.name, ...c.aliases].map(slugify).filter(Boolean);
-    const owner = slugs.map((s) => bySlug.get(s)).find((n) => n && n.id !== c.id && !absorbed.has(n.id));
+    const slugs = [c.name, ...c.aliases].map(normalizeConceptName).filter(Boolean);
+    const owner = slugs
+      .map((s) => bySlug.get(s))
+      .find((n) => n && n.id !== c.id && !absorbed.has(n.id));
     if (owner) {
       await repo.mergeNodes(owner.id, [c.id], [c.name, ...c.aliases]);
       absorbed.add(c.id);
@@ -206,7 +245,12 @@ export const mergeConcepts = async (deps: Deps): Promise<Result<MergeReport>> =>
     const ids = new Set(chunk.map((c) => c.id));
     const run = await llm.run(tasks.mergeConcepts, {
       organization: organization.name,
-      concepts: chunk.map((c) => ({ id: c.id, name: c.name, aliases: c.aliases, definition: c.summary })),
+      concepts: chunk.map((c) => ({
+        id: c.id,
+        name: c.name,
+        aliases: c.aliases,
+        definition: c.summary,
+      })),
     });
     if (!run.ok) {
       logger.warn('fusão de Conceitos falhou', { error: run.error.message });
@@ -217,7 +261,8 @@ export const mergeConcepts = async (deps: Deps): Promise<Result<MergeReport>> =>
       if (!ids.has(g.keepId) || !merge.length) continue;
       const keep = chunk.find((c) => c.id === g.keepId)!;
       await repo.mergeNodes(g.keepId, merge, keep.name !== g.canonicalName ? [keep.name] : []);
-      if (keep.name !== g.canonicalName) await repo.upsertNode({ kind: 'concept', key: keep.key, name: g.canonicalName });
+      if (keep.name !== g.canonicalName)
+        await repo.upsertNode({ kind: 'concept', key: keep.key, name: g.canonicalName });
       merge.forEach((id) => ids.delete(id));
       report.llm += merge.length;
     }
@@ -236,7 +281,11 @@ const allConcepts = async ({ repo }: Pick<Deps, 'repo'>): Promise<GraphNode[]> =
 };
 
 /** Trechos que provam o que um Conceito é (das ligações explica/implementa). */
-const conceptEvidence = async ({ repo }: Pick<Deps, 'repo'>, concept: GraphNode, max: number): Promise<Snippet[]> => {
+const conceptEvidence = async (
+  { repo }: Pick<Deps, 'repo'>,
+  concept: GraphNode,
+  max: number,
+): Promise<Snippet[]> => {
   const n = await repo.nodeWithEdges(concept.id);
   const snippets = (n?.incoming ?? [])
     .filter((e) => (e.edge.kind === 'explains' || e.edge.kind === 'implements') && e.snippet)
@@ -246,17 +295,26 @@ const conceptEvidence = async ({ repo }: Pick<Deps, 'repo'>, concept: GraphNode,
 };
 
 /** Liga pré-requisitos entre Conceitos (decisão 27), cada um com o Trecho que o sustenta. Sem ciclos. */
-export const linkPrerequisites = async (deps: Deps): Promise<Result<{ edges: number; rejected: number }>> => {
+export const linkPrerequisites = async (
+  deps: Deps,
+): Promise<Result<{ edges: number; rejected: number }>> => {
   const { repo, llm, tasks, organization, logger } = deps;
   const concepts = await allConcepts(deps);
   const origin = `llm:${tasks.linkPrerequisites.name}`;
   let edges = 0;
   let rejected = 0;
-  const pending: Array<{ beforeId: string; afterId: string; snippetId: string; rationale: string }> = [];
+  const pending: Array<{
+    beforeId: string;
+    afterId: string;
+    snippetId: string;
+    rationale: string;
+  }> = [];
 
   for (let i = 0; i < concepts.length; i += 40) {
     const chunk = concepts.slice(i, i + 40);
-    const withEvidence = await Promise.all(chunk.map(async (c) => ({ c, ev: await conceptEvidence(deps, c, 2) })));
+    const withEvidence = await Promise.all(
+      chunk.map(async (c) => ({ c, ev: await conceptEvidence(deps, c, 2) })),
+    );
     const shortIds = new Map<string, Snippet>();
     const input = withEvidence.map(({ c, ev }) => ({
       id: c.id,
@@ -269,7 +327,10 @@ export const linkPrerequisites = async (deps: Deps): Promise<Result<{ edges: num
       }),
     }));
     if (input.length < 2) continue;
-    const run = await llm.run(tasks.linkPrerequisites, { organization: organization.name, concepts: input });
+    const run = await llm.run(tasks.linkPrerequisites, {
+      organization: organization.name,
+      concepts: input,
+    });
     if (!run.ok) {
       logger.warn('pré-requisitos falharam', { error: run.error.message });
       continue;
@@ -306,7 +367,14 @@ export const linkPrerequisites = async (deps: Deps): Promise<Result<{ edges: num
       continue;
     }
     graph.set(p.beforeId, (graph.get(p.beforeId) ?? new Set()).add(p.afterId));
-    await repo.upsertEdge({ kind: 'prerequisite_of', fromId: p.beforeId, toId: p.afterId, snippetId: p.snippetId, rationale: p.rationale, origin });
+    await repo.upsertEdge({
+      kind: 'prerequisite_of',
+      fromId: p.beforeId,
+      toId: p.afterId,
+      snippetId: p.snippetId,
+      rationale: p.rationale,
+      origin,
+    });
     edges++;
   }
   logger.info('pré-requisitos ligados', { edges, rejected });

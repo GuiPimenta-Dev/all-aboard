@@ -30,7 +30,8 @@ export interface GitRepoScanOutput {
   unchanged: boolean;
 }
 
-export const moduleKey = (sourceName: string, root: string) => `module:${sourceName}:${root || '/'}`;
+export const moduleKey = (sourceName: string, root: string) =>
+  `module:${sourceName}:${root || '/'}`;
 export const documentKey = (sourceName: string, path: string) => `doc:${sourceName}:${path}`;
 
 const isReadme = (path: string) => /(^|\/)readme(\.[a-z]+)?$/i.test(path);
@@ -41,13 +42,22 @@ const isReadme = (path: string) => /(^|\/)readme(\.[a-z]+)?$/i.test(path);
  */
 export const scanGitRepo = async (o: GitRepoScanInput): Promise<GitRepoScanOutput> => {
   const dir = join(o.dataDir, 'repos', o.sourceName.replace(/[^a-zA-Z0-9._-]+/g, '_'));
-  const { sha } = await checkout({ cloneUrl: o.cloneUrl, dir, branch: o.branch, authHeader: o.authHeader });
+  const { sha } = await checkout({
+    cloneUrl: o.cloneUrl,
+    dir,
+    branch: o.branch,
+    authHeader: o.authHeader,
+  });
   const allFiles = await listFiles(dir);
   const roots = findModuleRoots(allFiles);
-  if (o.previousSha === sha) return { sha, items: [], keys: [], moduleRoots: roots, unchanged: true };
+  if (o.previousSha === sha)
+    return { sha, items: [], keys: [], moduleRoots: roots, unchanged: true };
 
   const files = allFiles.filter(
-    (f) => (!o.include.length || matchesAny(f, o.include)) && !matchesAny(f, o.exclude) && classifyFile(f) !== null,
+    (f) =>
+      (!o.include.length || matchesAny(f, o.include)) &&
+      !matchesAny(f, o.exclude) &&
+      classifyFile(f) !== null,
   );
 
   const modules = new Map<string, RawItem>();
@@ -115,7 +125,12 @@ export const scanGitRepo = async (o: GitRepoScanInput): Promise<GitRepoScanOutpu
       });
     }
     if (isReadme(path) && kind === 'doc') {
-      mod.summary = content.replace(/^#.*$/m, '').trim().split(/\n{2,}/)[0]?.slice(0, 500) ?? null;
+      mod.summary =
+        content
+          .replace(/^#.*$/m, '')
+          .trim()
+          .split(/\n{2,}/)[0]
+          ?.slice(0, 500) ?? null;
     }
   }
 
@@ -156,7 +171,9 @@ export const scanGitRepo = async (o: GitRepoScanInput): Promise<GitRepoScanOutpu
     }
   }
 
-  const moduleItems = [...modules.values()].filter((m) => m.snippets.length || m.links.length || m.attributes.path === '');
+  const moduleItems = [...modules.values()].filter(
+    (m) => m.snippets.length || m.links.length || m.attributes.path === '',
+  );
   const items = [...moduleItems, ...documents];
   return { sha, items, keys: items.map((i) => i.key), moduleRoots: roots, unchanged: false };
 };

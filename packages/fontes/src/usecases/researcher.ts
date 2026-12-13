@@ -46,7 +46,11 @@ export const runResearcher = async (deps: Deps): Promise<Result<ResearchReport>>
       summary: page.excerpts[0]?.about ?? null,
       sourceId: source.id,
       url: page.url,
-      attributes: { category: page.category, researchedAt: today, promptVersion: run.value.promptVersion },
+      attributes: {
+        category: page.category,
+        researchedAt: today,
+        promptVersion: run.value.promptVersion,
+      },
     });
     const snippetIds: string[] = [];
     for (const [i, ex] of page.excerpts.entries()) {
@@ -63,7 +67,10 @@ export const runResearcher = async (deps: Deps): Promise<Result<ResearchReport>>
       snippetIds.push(r.snippet.id);
       report.snippets++;
     }
-    await repo.pruneSnippetsOfNode(node.id, page.excerpts.map((_e, i) => `${page.url}#${i + 1}`));
+    await repo.pruneSnippetsOfNode(
+      node.id,
+      page.excerpts.map((_e, i) => `${page.url}#${i + 1}`),
+    );
     pageNodes.push({ nodeId: node.id, snippetIds });
     report.pages++;
   }
@@ -75,7 +82,14 @@ export const runResearcher = async (deps: Deps): Promise<Result<ResearchReport>>
     const snippetId = page?.snippetIds[c.excerptIndex] ?? page?.snippetIds[0];
     if (!page || !snippetId) continue;
     const concept = await upsertConcept(deps, c.name, c.aliases, c.definition, 'public');
-    await repo.upsertEdge({ kind: 'explains', fromId: page.nodeId, toId: concept.id, snippetId, origin, rationale: 'Fonte pública' });
+    await repo.upsertEdge({
+      kind: 'explains',
+      fromId: page.nodeId,
+      toId: concept.id,
+      snippetId,
+      origin,
+      rationale: 'Fonte pública',
+    });
     report.concepts++;
   }
 

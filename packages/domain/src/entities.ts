@@ -3,13 +3,7 @@
  */
 
 export type SourceKind =
-  | 'github'
-  | 'gitlab'
-  | 'azure_devops'
-  | 'jira'
-  | 'linear'
-  | 'confluence'
-  | 'public'; // Fonte pública, trazida pelo Pesquisador
+  'github' | 'gitlab' | 'azure_devops' | 'jira' | 'linear' | 'confluence' | 'public'; // Fonte pública, trazida pelo Pesquisador
 
 /** Uma Fonte: repositório, projeto de tickets, espaço de docs ou a web pública. */
 export interface Source {

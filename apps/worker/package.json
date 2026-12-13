@@ -1,0 +1,20 @@
+{
+  "name": "@onboarded/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "tsx src/main.ts",
+    "cli": "tsx --env-file-if-exists=../../.env src/cli.ts",
+    "typecheck": "tsc -p .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@onboarded/container": "workspace:*",
+    "@onboarded/domain": "workspace:*",
+    "@onboarded/fontes": "workspace:*",
+    "bullmq": "^6.7.14",
+    "tsx": "^4.19.2"
+  }
+}

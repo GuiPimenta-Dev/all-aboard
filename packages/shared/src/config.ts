@@ -6,8 +6,18 @@ import { z } from 'zod';
  * onboarded.yaml: a Organização desta Instalação e as Fontes que entram (ADR 0007/0018).
  * Segredos nunca ficam aqui, só no .env (decisão 79).
  */
-const Github = z.object({ kind: z.literal('github'), repo: z.string().regex(/^[^/]+\/[^/]+$/), branch: z.string().optional(), host: z.string().default('github.com') });
-const Gitlab = z.object({ kind: z.literal('gitlab'), project: z.string(), branch: z.string().optional(), host: z.string().default('gitlab.com') });
+const Github = z.object({
+  kind: z.literal('github'),
+  repo: z.string().regex(/^[^/]+\/[^/]+$/),
+  branch: z.string().optional(),
+  host: z.string().default('github.com'),
+});
+const Gitlab = z.object({
+  kind: z.literal('gitlab'),
+  project: z.string(),
+  branch: z.string().optional(),
+  host: z.string().default('gitlab.com'),
+});
 const Azure = z.object({
   kind: z.literal('azure_devops'),
   organization: z.string(),
@@ -16,11 +26,23 @@ const Azure = z.object({
   branch: z.string().optional(),
   boards: z.boolean().default(true),
 });
-const Jira = z.object({ kind: z.literal('jira'), site: z.string(), project: z.string(), jql: z.string().optional() });
+const Jira = z.object({
+  kind: z.literal('jira'),
+  site: z.string(),
+  project: z.string(),
+  jql: z.string().optional(),
+});
 const Linear = z.object({ kind: z.literal('linear'), team: z.string() });
 const Confluence = z.object({ kind: z.literal('confluence'), site: z.string(), space: z.string() });
 
-export const SourceConfigSchema = z.discriminatedUnion('kind', [Github, Gitlab, Azure, Jira, Linear, Confluence]);
+export const SourceConfigSchema = z.discriminatedUnion('kind', [
+  Github,
+  Gitlab,
+  Azure,
+  Jira,
+  Linear,
+  Confluence,
+]);
 export type SourceConfig = z.infer<typeof SourceConfigSchema>;
 
 export const ConfigSchema = z.object({
@@ -53,7 +75,8 @@ export type Config = z.infer<typeof ConfigSchema>;
 
 export const parseConfig = (text: string): Config => ConfigSchema.parse(parse(text));
 
-export const loadConfig = async (path: string): Promise<Config> => parseConfig(await readFile(path, 'utf8'));
+export const loadConfig = async (path: string): Promise<Config> =>
+  parseConfig(await readFile(path, 'utf8'));
 
 export const sourceDisplayName = (s: SourceConfig & { name?: string }): string => {
   if (s.name) return s.name;

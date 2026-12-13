@@ -33,12 +33,19 @@ export const fetchJson = async <T>(url: string, opts: HttpOptions = {}): Promise
     }
     if ((res.status === 429 || res.status >= 500) && attempt < retries) {
       const retryAfter = Number(res.headers.get('retry-after'));
-      await sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 1000 * 2 ** attempt);
+      await sleep(
+        Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 1000 * 2 ** attempt,
+      );
       continue;
     }
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      return err(domainError(`http.${res.status}`, `${res.status} em ${new URL(url).host}${new URL(url).pathname}: ${text.slice(0, 300)}`));
+      return err(
+        domainError(
+          `http.${res.status}`,
+          `${res.status} em ${new URL(url).host}${new URL(url).pathname}: ${text.slice(0, 300)}`,
+        ),
+      );
     }
     return ok((await res.json()) as T);
   }

@@ -1,0 +1,21 @@
+{
+  "name": "@onboarded/container",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@onboarded/domain": "workspace:*",
+    "@onboarded/fontes": "workspace:*",
+    "@onboarded/grafo": "workspace:*",
+    "@onboarded/llm": "workspace:*",
+    "@onboarded/shared": "workspace:*",
+    "bullmq": "^6.7.14"
+  }
+}

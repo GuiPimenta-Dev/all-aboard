@@ -1,5 +1,14 @@
 import { z } from 'zod';
-import { domainError, err, ok, type RawItem, type Result, type ScanResult, type Source, type SourceConnector } from '@onboarded/domain';
+import {
+  domainError,
+  err,
+  ok,
+  type RawItem,
+  type Result,
+  type ScanResult,
+  type Source,
+  type SourceConnector,
+} from '@onboarded/domain';
 import { redactSecrets, truncate } from '@onboarded/shared';
 import { basicAuth, fetchJson } from '../util/http.js';
 import { htmlToText, ticketKey } from '../util/text.js';
@@ -69,7 +78,13 @@ export class AzureDevOpsConnector implements SourceConnector {
             `${base}/_git/${encodeURIComponent(cfg.repo!)}?path=/${encodeURIComponent(path)}&version=GC${commit}${a ? `&line=${a}&lineEnd=${(b ?? a) + 1}&lineStartColumn=1&lineEndColumn=1` : ''}`,
         });
       } catch (e) {
-        return err(domainError('azure.clone', `não consegui clonar ${cfg.repo}. Confira o AZURE_DEVOPS_TOKEN.`, e));
+        return err(
+          domainError(
+            'azure.clone',
+            `não consegui clonar ${cfg.repo}. Confira o AZURE_DEVOPS_TOKEN.`,
+            e,
+          ),
+        );
       }
       sha = repo.sha;
       items.push(...repo.items);
@@ -82,7 +97,15 @@ export class AzureDevOpsConnector implements SourceConnector {
           `${base}/_apis/git/repositories/${encodeURIComponent(cfg.repo)}/pullrequests?searchCriteria.status=completed&$top=50&$skip=${skip}&${V}`,
           { headers },
         );
-        if (!res.ok) return res;
+        if (!res.ok) {
+          this.ctx.logger.warn('não consegui listar PRs', {
+            source: source.name,
+            error: res.error.message,
+          });
+          newest = cursor.prsUpdatedAt;
+          prs.length = 0;
+          break;
+        }
         if (!res.value.value.length) break;
         let reachedOld = false;
         for (const pr of res.value.value) {
@@ -120,23 +143,44 @@ export class AzureDevOpsConnector implements SourceConnector {
     return ok({ items, complete, cursor: JSON.stringify({ sha, prsUpdatedAt: newest }) });
   }
 
-  private async prFiles(base: string, repo: string, id: number, headers: Record<string, string>): Promise<string[]> {
-    const its = await fetchJson<{ value: Array<{ id: number }> }>(`${base}/_apis/git/repositories/${encodeURIComponent(repo)}/pullRequests/${id}/iterations?${V}`, { headers });
+  private async prFiles(
+    base: string,
+    repo: string,
+    id: number,
+    headers: Record<string, string>,
+  ): Promise<string[]> {
+    const its = await fetchJson<{ value: Array<{ id: number }> }>(
+      `${base}/_apis/git/repositories/${encodeURIComponent(repo)}/pullRequests/${id}/iterations?${V}`,
+      { headers },
+    );
     const last = its.ok ? its.value.value.at(-1)?.id : undefined;
     if (!last) return [];
     const ch = await fetchJson<{ changeEntries: Array<{ item?: { path?: string } }> }>(
       `${base}/_apis/git/repositories/${encodeURIComponent(repo)}/pullRequests/${id}/iterations/${last}/changes?$top=200&${V}`,
       { headers },
     );
-    return ch.ok ? ch.value.changeEntries.flatMap((c) => (c.item?.path ? [c.item.path.replace(/^\//, '')] : [])) : [];
+    return ch.ok
+      ? ch.value.changeEntries.flatMap((c) =>
+          c.item?.path ? [c.item.path.replace(/^\//, '')] : [],
+        )
+      : [];
   }
 
-  private async workItems(base: string, project: string, headers: Record<string, string>): Promise<Result<RawItem[]>> {
+  private async workItems(
+    base: string,
+    project: string,
+    headers: Record<string, string>,
+  ): Promise<Result<RawItem[]>> {
     const max = this.ctx.config.ingest.maxTickets;
-    const wiql = await fetchJson<{ workItems: Array<{ id: number }> }>(`${base}/_apis/wit/wiql?$top=${max}&${V}`, {
-      headers,
-      body: { query: `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project ORDER BY [System.ChangedDate] DESC` },
-    });
+    const wiql = await fetchJson<{ workItems: Array<{ id: number }> }>(
+      `${base}/_apis/wit/wiql?$top=${max}&${V}`,
+      {
+        headers,
+        body: {
+          query: `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project ORDER BY [System.ChangedDate] DESC`,
+        },
+      },
+    );
     if (!wiql.ok) return wiql;
     const ids = wiql.value.workItems.map((w) => w.id).slice(0, max);
     const out: RawItem[] = [];
@@ -159,13 +203,19 @@ export class AzureDevOpsConnector implements SourceConnector {
           name: `${key} ${title}`,
           summary: truncate(desc || title, 400),
           url,
-          attributes: { type: f['System.WorkItemType'], state: f['System.State'], tags: f['System.Tags'] ?? null },
+          attributes: {
+            type: f['System.WorkItemType'],
+            state: f['System.State'],
+            tags: f['System.Tags'] ?? null,
+          },
           snippets: [
             {
               kind: 'ticket',
               locator: `${key}#description`,
               version: `${w.rev}`,
-              text: redactSecrets(`${key}: ${title}\n\n${truncate(desc, 6000)}${ac ? `\n\nCritérios de aceite:\n${truncate(ac, 3000)}` : ''}`),
+              text: redactSecrets(
+                `${key}: ${title}\n\n${truncate(desc, 6000)}${ac ? `\n\nCritérios de aceite:\n${truncate(ac, 3000)}` : ''}`,
+              ),
               url,
             },
           ],

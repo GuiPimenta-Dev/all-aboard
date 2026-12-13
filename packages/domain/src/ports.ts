@@ -169,7 +169,12 @@ export interface GraphRepository {
   upsertNode(input: UpsertNode): Promise<GraphNode>;
   getNode(id: string): Promise<GraphNode | null>;
   findNodeByKey(kind: NodeKind, key: string): Promise<GraphNode | null>;
-  listNodes(filter: { kind?: NodeKind; sourceId?: string; limit?: number; offset?: number }): Promise<GraphNode[]>;
+  listNodes(filter: {
+    kind?: NodeKind;
+    sourceId?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<GraphNode[]>;
   searchNodesByName(query: string, kind?: NodeKind, limit?: number): Promise<GraphNode[]>;
   deleteNodes(ids: string[]): Promise<void>;
   /** Junta `fromIds` em `intoId`: move ligações e soma sinônimos (decisão 28). */
@@ -184,8 +189,15 @@ export interface GraphRepository {
   /** Apaga Trechos de um nó que não estão em `keepLocators` (sumiram da Fonte, decisão 83). */
   pruneSnippetsOfNode(nodeId: string, keepLocators: string[]): Promise<number>;
   snippetsWithoutEmbedding(limit: number): Promise<Snippet[]>;
-  setEmbeddings(items: Array<{ snippetId: string; embedding: number[]; model: string }>): Promise<void>;
-  searchSnippets(query: { embedding?: number[]; text?: string; limit: number; sourceId?: string }): Promise<SnippetSearchHit[]>;
+  setEmbeddings(
+    items: Array<{ snippetId: string; embedding: number[]; model: string }>,
+  ): Promise<void>;
+  searchSnippets(query: {
+    embedding?: number[];
+    text?: string;
+    limit: number;
+    sourceId?: string;
+  }): Promise<SnippetSearchHit[]>;
 
   // Ligações
   upsertEdge(input: UpsertEdge): Promise<GraphEdge>;
@@ -195,8 +207,20 @@ export interface GraphRepository {
   stats(): Promise<GraphStats>;
 
   // Registro das tarefas de LLM (versão do prompt junto do resultado, decisão 72)
-  recordLlmRun(run: { task: string; promptVersion: string; model: string; subjectKey: string; inputHash: string; output: unknown; durationMs: number; costUsd: number | null }): Promise<void>;
-  lastLlmRun(task: string, subjectKey: string): Promise<{ promptVersion: string; inputHash: string; createdAt: Date } | null>;
+  recordLlmRun(run: {
+    task: string;
+    promptVersion: string;
+    model: string;
+    subjectKey: string;
+    inputHash: string;
+    output: unknown;
+    durationMs: number;
+    costUsd: number | null;
+  }): Promise<void>;
+  lastLlmRun(
+    task: string,
+    subjectKey: string,
+  ): Promise<{ promptVersion: string; inputHash: string; createdAt: Date } | null>;
 }
 
 export interface Clock {

@@ -18,7 +18,8 @@ export const SECRET_FILE_PATTERNS: RegExp[] = [
   /(^|\/)terraform\.tfstate(\.backup)?$/i,
 ];
 
-export const isSecretFile = (path: string): boolean => SECRET_FILE_PATTERNS.some((r) => r.test(path) && !/\.(example|sample|template)$/i.test(path));
+export const isSecretFile = (path: string): boolean =>
+  SECRET_FILE_PATTERNS.some((r) => r.test(path) && !/\.(example|sample|template)$/i.test(path));
 
 const SECRET_VALUE_PATTERNS: RegExp[] = [
   /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
@@ -33,7 +34,8 @@ const SECRET_VALUE_PATTERNS: RegExp[] = [
   /\b[a-z]+:\/\/[^\s:@/]+:[^\s@/]+@/gi, // credenciais em URL
 ];
 
-const ASSIGNMENT = /((?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret)["']?\s*[:=]\s*)(["']?)([^\s"'`,;]{8,})\2/gi;
+const ASSIGNMENT =
+  /((?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret)["']?\s*[:=]\s*)(["']?)([^\s"'`,;]{8,})\2/gi;
 
 export const REDACTED = '[removido]';
 
@@ -41,9 +43,12 @@ export const redactSecrets = (text: string): string => {
   let out = text;
   for (const r of SECRET_VALUE_PATTERNS) out = out.replace(r, REDACTED);
   out = out.replace(ASSIGNMENT, (_m, pre: string, q: string, value: string) =>
-    /^(process\.env|env\.|\$\{|<|os\.environ|getenv|config\.|settings\.)/i.test(value) ? `${pre}${q}${value}${q}` : `${pre}${q}${REDACTED}${q}`,
+    /^(process\.env|env\.|\$\{|<|os\.environ|getenv|config\.|settings\.)/i.test(value)
+      ? `${pre}${q}${value}${q}`
+      : `${pre}${q}${REDACTED}${q}`,
   );
   return out;
 };
 
-export const truncate = (s: string, max: number): string => (s.length <= max ? s : `${s.slice(0, max)}…`);
+export const truncate = (s: string, max: number): string =>
+  s.length <= max ? s : `${s.slice(0, max)}…`;

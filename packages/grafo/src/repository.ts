@@ -49,7 +49,9 @@ const toNode = (r: NodeRow): GraphNode => ({
   updatedAt: r.updatedAt,
 });
 
-const toSnippet = (r: Omit<SnippetRow, 'embedding' | 'tsv'> & Partial<Pick<SnippetRow, 'embedding' | 'tsv'>>): Snippet => ({
+const toSnippet = (
+  r: Omit<SnippetRow, 'embedding' | 'tsv'> & Partial<Pick<SnippetRow, 'embedding' | 'tsv'>>,
+): Snippet => ({
   id: r.id,
   sourceId: r.sourceId,
   kind: r.kind as SnippetKind,
@@ -115,7 +117,10 @@ export class DrizzleGraphRepository implements GraphRepository {
   }
 
   async markScanned(sourceId: string, cursor: string | null): Promise<void> {
-    await this.db.update(sources).set({ lastScannedAt: new Date(), cursor }).where(eq(sources.id, sourceId));
+    await this.db
+      .update(sources)
+      .set({ lastScannedAt: new Date(), cursor })
+      .where(eq(sources.id, sourceId));
   }
 
   // ---------------------------------------------------------------- Nós
@@ -157,11 +162,19 @@ export class DrizzleGraphRepository implements GraphRepository {
   }
 
   async findNodeByKey(kind: NodeKind, key: string): Promise<GraphNode | null> {
-    const [row] = await this.db.select().from(nodes).where(and(eq(nodes.kind, kind), eq(nodes.key, key)));
+    const [row] = await this.db
+      .select()
+      .from(nodes)
+      .where(and(eq(nodes.kind, kind), eq(nodes.key, key)));
     return row ? toNode(row) : null;
   }
 
-  async listNodes(filter: { kind?: NodeKind; sourceId?: string; limit?: number; offset?: number }): Promise<GraphNode[]> {
+  async listNodes(filter: {
+    kind?: NodeKind;
+    sourceId?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<GraphNode[]> {
     const conds: SQL[] = [];
     if (filter.kind) conds.push(eq(nodes.kind, filter.kind));
     if (filter.sourceId) conds.push(eq(nodes.sourceId, filter.sourceId));
@@ -223,8 +236,13 @@ export class DrizzleGraphRepository implements GraphRepository {
       }
       const [into] = await tx.select().from(nodes).where(eq(nodes.id, intoId));
       if (!into) return;
-      const merged = uniq([...into.aliases, ...aliases]).filter((a) => a.toLowerCase() !== into.name.toLowerCase());
-      await tx.update(nodes).set({ aliases: merged, updatedAt: new Date() }).where(eq(nodes.id, intoId));
+      const merged = uniq([...into.aliases, ...aliases]).filter(
+        (a) => a.toLowerCase() !== into.name.toLowerCase(),
+      );
+      await tx
+        .update(nodes)
+        .set({ aliases: merged, updatedAt: new Date() })
+        .where(eq(nodes.id, intoId));
       // Laços criados pela fusão (A pré-requisito de A) não fazem sentido.
       await tx.delete(edges).where(and(eq(edges.fromId, intoId), eq(edges.toId, intoId)));
     });
@@ -257,13 +275,20 @@ export class DrizzleGraphRepository implements GraphRepository {
     const contentHash = sha256(input.text);
     const existing = await this.findSnippet(input.sourceId, input.locator);
     if (existing && existing.contentHash === contentHash) {
-      if (existing.version !== input.version || existing.nodeId !== input.nodeId || existing.url !== input.url) {
+      if (
+        existing.version !== input.version ||
+        existing.nodeId !== input.nodeId ||
+        existing.url !== input.url
+      ) {
         await this.db
           .update(snippets)
           .set({ version: input.version, nodeId: input.nodeId, url: input.url })
           .where(eq(snippets.id, existing.id));
       }
-      return { snippet: { ...existing, version: input.version, nodeId: input.nodeId, url: input.url }, status: 'unchanged' };
+      return {
+        snippet: { ...existing, version: input.version, nodeId: input.nodeId, url: input.url },
+        status: 'unchanged',
+      };
     }
     const [row] = await this.db
       .insert(snippets)
@@ -302,28 +327,46 @@ export class DrizzleGraphRepository implements GraphRepository {
   }
 
   async snippetsOfNode(nodeId: string): Promise<Snippet[]> {
-    const rows = await this.db.select(snippetColumns).from(snippets).where(eq(snippets.nodeId, nodeId)).orderBy(snippets.locator);
+    const rows = await this.db
+      .select(snippetColumns)
+      .from(snippets)
+      .where(eq(snippets.nodeId, nodeId))
+      .orderBy(snippets.locator);
     return rows.map((r) => toSnippet(r as SnippetRow));
   }
 
   async pruneSnippetsOfNode(nodeId: string, keepLocators: string[]): Promise<number> {
     const rows = await this.db
       .delete(snippets)
-      .where(and(eq(snippets.nodeId, nodeId), keepLocators.length ? notInArray(snippets.locator, keepLocators) : undefined))
+      .where(
+        and(
+          eq(snippets.nodeId, nodeId),
+          keepLocators.length ? notInArray(snippets.locator, keepLocators) : undefined,
+        ),
+      )
       .returning({ id: snippets.id });
     return rows.length;
   }
 
   async snippetsWithoutEmbedding(limit: number): Promise<Snippet[]> {
-    const rows = await this.db.select(snippetColumns).from(snippets).where(isNull(snippets.embedding)).limit(limit);
+    const rows = await this.db
+      .select(snippetColumns)
+      .from(snippets)
+      .where(isNull(snippets.embedding))
+      .limit(limit);
     return rows.map((r) => toSnippet(r as SnippetRow));
   }
 
-  async setEmbeddings(items: Array<{ snippetId: string; embedding: number[]; model: string }>): Promise<void> {
+  async setEmbeddings(
+    items: Array<{ snippetId: string; embedding: number[]; model: string }>,
+  ): Promise<void> {
     if (!items.length) return;
     await this.db.transaction(async (tx) => {
       for (const it of items) {
-        await tx.update(snippets).set({ embedding: it.embedding, embeddingModel: it.model }).where(eq(snippets.id, it.snippetId));
+        await tx
+          .update(snippets)
+          .set({ embedding: it.embedding, embeddingModel: it.model })
+          .where(eq(snippets.id, it.snippetId));
       }
     });
   }
@@ -332,7 +375,12 @@ export class DrizzleGraphRepository implements GraphRepository {
    * Busca híbrida: similaridade de vetores (pgvector) e texto (tsvector), combinadas por
    * Reciprocal Rank Fusion. Qualquer uma das duas pode faltar.
    */
-  async searchSnippets(query: { embedding?: number[]; text?: string; limit: number; sourceId?: string }): Promise<SnippetSearchHit[]> {
+  async searchSnippets(query: {
+    embedding?: number[];
+    text?: string;
+    limit: number;
+    sourceId?: string;
+  }): Promise<SnippetSearchHit[]> {
     const k = 60;
     const pool = Math.max(query.limit * 4, 40);
     const sourceFilter = query.sourceId ? sql`and s.source_id = ${query.sourceId}` : sql``;
@@ -359,7 +407,15 @@ export class DrizzleGraphRepository implements GraphRepository {
       from (${unioned}) r group by id order by score desc limit ${query.limit}`);
     const rows = [...result] as Array<{ id: string; score: number }>;
     if (!rows.length) return [];
-    const found = await this.db.select(snippetColumns).from(snippets).where(inArray(snippets.id, rows.map((r) => r.id)));
+    const found = await this.db
+      .select(snippetColumns)
+      .from(snippets)
+      .where(
+        inArray(
+          snippets.id,
+          rows.map((r) => r.id),
+        ),
+      );
     const byId = new Map(found.map((r) => [r.id, toSnippet(r as SnippetRow)]));
     return rows.flatMap((r) => {
       const snippet = byId.get(r.id);
@@ -392,10 +448,19 @@ export class DrizzleGraphRepository implements GraphRepository {
   // ---------------------------------------------------------------- Estatísticas
 
   async stats(): Promise<GraphStats> {
-    const nodeRows = await this.db.select({ kind: nodes.kind, n: sql<number>`count(*)::int` }).from(nodes).groupBy(nodes.kind);
-    const edgeRows = await this.db.select({ kind: edges.kind, n: sql<number>`count(*)::int` }).from(edges).groupBy(edges.kind);
+    const nodeRows = await this.db
+      .select({ kind: nodes.kind, n: sql<number>`count(*)::int` })
+      .from(nodes)
+      .groupBy(nodes.kind);
+    const edgeRows = await this.db
+      .select({ kind: edges.kind, n: sql<number>`count(*)::int` })
+      .from(edges)
+      .groupBy(edges.kind);
     const [snip] = await this.db
-      .select({ total: sql<number>`count(*)::int`, missing: sql<number>`count(*) filter (where embedding is null)::int` })
+      .select({
+        total: sql<number>`count(*)::int`,
+        missing: sql<number>`count(*) filter (where embedding is null)::int`,
+      })
       .from(snippets);
     const [src] = await this.db.select({ n: sql<number>`count(*)::int` }).from(sources);
     return {
@@ -422,9 +487,16 @@ export class DrizzleGraphRepository implements GraphRepository {
     await this.db.insert(llmRuns).values({ ...run, output: run.output as object });
   }
 
-  async lastLlmRun(task: string, subjectKey: string): Promise<{ promptVersion: string; inputHash: string; createdAt: Date } | null> {
+  async lastLlmRun(
+    task: string,
+    subjectKey: string,
+  ): Promise<{ promptVersion: string; inputHash: string; createdAt: Date } | null> {
     const [row] = await this.db
-      .select({ promptVersion: llmRuns.promptVersion, inputHash: llmRuns.inputHash, createdAt: llmRuns.createdAt })
+      .select({
+        promptVersion: llmRuns.promptVersion,
+        inputHash: llmRuns.inputHash,
+        createdAt: llmRuns.createdAt,
+      })
       .from(llmRuns)
       .where(and(eq(llmRuns.task, task), eq(llmRuns.subjectKey, subjectKey)))
       .orderBy(desc(llmRuns.createdAt))

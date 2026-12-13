@@ -1,4 +1,13 @@
-import type { EmbeddingPort, GraphRepository, LlmPort, LlmTask, Logger, Organization, SourceConnector, SourceKind } from '@onboarded/domain';
+import type {
+  EmbeddingPort,
+  GraphRepository,
+  LlmPort,
+  LlmTask,
+  Logger,
+  Organization,
+  SourceConnector,
+  SourceKind,
+} from '@onboarded/domain';
 
 /** Formas das tarefas de LLM que os casos de uso usam. As tarefas reais vêm de @onboarded/llm, ligadas pelo app. */
 type SnippetRef = { id: string; locator: string; text: string };
@@ -12,7 +21,12 @@ export interface ExtractConceptsIn {
   maxConcepts?: number;
 }
 export interface ExtractConceptsOut {
-  concepts: Array<{ name: string; aliases: string[]; definition: string; evidence: Array<{ snippetId: string; relation: 'explains' | 'implements' }> }>;
+  concepts: Array<{
+    name: string;
+    aliases: string[];
+    definition: string;
+    evidence: Array<{ snippetId: string; relation: 'explains' | 'implements' }>;
+  }>;
 }
 export interface MergeConceptsIn {
   organization: string;
@@ -35,8 +49,19 @@ export interface ResearchIn {
   maxPages?: number;
 }
 export interface ResearchOut {
-  pages: Array<{ url: string; title: string; category: string; excerpts: Array<{ text: string; about: string }> }>;
-  concepts: Array<{ name: string; aliases: string[]; definition: string; pageIndex: number; excerptIndex: number }>;
+  pages: Array<{
+    url: string;
+    title: string;
+    category: string;
+    excerpts: Array<{ text: string; about: string }>;
+  }>;
+  concepts: Array<{
+    name: string;
+    aliases: string[];
+    definition: string;
+    pageIndex: number;
+    excerptIndex: number;
+  }>;
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */

@@ -1,0 +1,110 @@
+import { Worker, type Job } from 'bullmq';
+import {
+  createContainer,
+  createQueue,
+  enqueue,
+  QUEUE_NAME,
+  redisConnection,
+  syncSources,
+  type JobData,
+  type JobName,
+} from '@onboarded/container';
+import {
+  embedPendingSnippets,
+  extractConcepts,
+  ingestSource,
+  linkPrerequisites,
+  mergeConcepts,
+  runResearcher,
+} from '@onboarded/fontes';
+import { allSourceNodeIds } from './pipeline.js';
+
+/**
+ * Worker: cada passo é um job com novas tentativas que agenda o próximo (decisão 60).
+ * Varredura agendada a cada hora e Pesquisador toda semana (decisão 20), pelo onboarded.yaml.
+ */
+const c = await createContainer({ name: 'worker', migrate: true });
+const queue = createQueue(c.env.REDIS_URL);
+const log = c.deps.logger;
+
+await syncSources(c);
+await queue.upsertJobScheduler(
+  'scan-all',
+  { pattern: c.config.schedule.scan },
+  { name: 'scan-all', data: {} },
+);
+await queue.upsertJobScheduler(
+  'research',
+  { pattern: c.config.schedule.research },
+  { name: 'research', data: {} },
+);
+
+const fail = (msg: string): never => {
+  throw new Error(msg);
+};
+
+const handlers: { [N in JobName]: (data: JobData[N]) => Promise<unknown> } = {
+  'scan-all': async () => {
+    await syncSources(c);
+    for (const s of await c.repo.listSources())
+      if (s.kind !== 'public')
+        await enqueue(queue, 'scan-source', { sourceId: s.id }, `scan:${s.id}`);
+  },
+  'scan-source': async ({ sourceId }) => {
+    const r = await ingestSource(c.deps, sourceId);
+    if (!r.ok) fail(r.error.message);
+    else {
+      await enqueue(queue, 'embed', {}, 'embed');
+      if (r.value.changedNodeIds.length)
+        await enqueue(queue, 'extract-concepts', { nodeIds: r.value.changedNodeIds });
+    }
+    return r;
+  },
+  embed: async () => embedPendingSnippets(c.deps),
+  'extract-concepts': async (data) => {
+    const nodeIds = 'nodeIds' in data ? data.nodeIds : await allSourceNodeIds(c);
+    const r = await extractConcepts(c.deps, nodeIds);
+    if (r.ok && r.value.concepts) await enqueue(queue, 'merge-concepts', {}, 'merge');
+    return r;
+  },
+  'merge-concepts': async () => {
+    const r = await mergeConcepts(c.deps);
+    await enqueue(queue, 'link-prerequisites', {}, 'prereq');
+    return r;
+  },
+  'link-prerequisites': async () => linkPrerequisites(c.deps),
+  research: async () => {
+    const r = await runResearcher(c.deps);
+    if (!r.ok) fail(r.error.message);
+    await enqueue(queue, 'embed', {}, 'embed');
+    await enqueue(queue, 'merge-concepts', {}, 'merge');
+    return r;
+  },
+};
+
+// Concorrência 1: o `claude -p` usa a assinatura pessoal; chamadas em paralelo gastam o limite mais rápido.
+const worker = new Worker(
+  QUEUE_NAME,
+  async (job: Job) => {
+    log.info('job', { name: job.name, id: job.id });
+    const handler = handlers[job.name as JobName] as (d: unknown) => Promise<unknown>;
+    if (!handler) throw new Error(`job desconhecido: ${job.name}`);
+    const r = await handler(job.data);
+    return r && typeof r === 'object' && 'ok' in r ? r : null;
+  },
+  { connection: redisConnection(c.env.REDIS_URL), concurrency: 1, lockDuration: 15 * 60_000 },
+);
+
+worker.on('failed', (job, e) =>
+  log.error('job falhou', { name: job?.name, id: job?.id, error: e.message }),
+);
+log.info('worker pronto', { scan: c.config.schedule.scan, research: c.config.schedule.research });
+
+const shutdown = async () => {
+  await worker.close();
+  await queue.close();
+  await c.close();
+  process.exit(0);
+};
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

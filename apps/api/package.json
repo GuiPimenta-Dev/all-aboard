@@ -1,0 +1,30 @@
+{
+  "name": "@onboarded/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "tsx src/main.ts",
+    "mcp": "tsx --env-file-if-exists=../../.env src/mcp-stdio.ts",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fastify/swagger": "^9.10.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@onboarded/container": "workspace:*",
+    "@onboarded/domain": "workspace:*",
+    "fastify": "^5.12.9",
+    "fastify-type-provider-zod": "^7.0.0",
+    "tsx": "^4.19.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@onboarded/fontes": "workspace:*",
+    "@onboarded/grafo": "workspace:*",
+    "@onboarded/llm": "workspace:*",
+    "@onboarded/shared": "workspace:*",
+    "drizzle-orm": "^0.45.4"
+  }
+}

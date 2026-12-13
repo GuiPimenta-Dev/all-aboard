@@ -1,0 +1,63 @@
+# Instalação do Onboarded (decisão 61). Uso:
+#   Só a infraestrutura, com api e worker rodando na sua máquina (dev):
+#     docker compose -f deploy/docker-compose.yml up -d postgres redis
+#   Tudo em containers:
+#     docker compose -f deploy/docker-compose.yml --profile app up -d --build
+name: onboarded
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: onboarded
+      POSTGRES_PASSWORD: onboarded
+      POSTGRES_DB: onboarded
+    ports: ['127.0.0.1:5432:5432']
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U onboarded']
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ['127.0.0.1:6379:6379']
+    volumes: [redisdata:/data]
+
+  api:
+    profiles: [app]
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    command: ['pnpm', '--filter', '@onboarded/api', 'start']
+    env_file: ../.env
+    environment:
+      DATABASE_URL: postgres://onboarded:onboarded@postgres:5432/onboarded
+      REDIS_URL: redis://redis:6379
+      ONBOARDED_CONFIG: /config/onboarded.yaml
+      DATA_DIR: /data
+      API_HOST: 0.0.0.0
+    volumes: ['../onboarded.yaml:/config/onboarded.yaml:ro', 'appdata:/data']
+    # Só na sua máquina: nada entra da internet (Grill 3).
+    ports: ['127.0.0.1:3000:3000']
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
+
+  worker:
+    profiles: [app]
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    command: ['pnpm', '--filter', '@onboarded/worker', 'start']
+    env_file: ../.env
+    environment:
+      DATABASE_URL: postgres://onboarded:onboarded@postgres:5432/onboarded
+      REDIS_URL: redis://redis:6379
+      ONBOARDED_CONFIG: /config/onboarded.yaml
+      DATA_DIR: /data
+      # `claude setup-token` gera este token com a sua assinatura (ADR 0017).
+      CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
+    volumes: ['../onboarded.yaml:/config/onboarded.yaml:ro', 'appdata:/data']
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
+
+  # minio (decisão 62) entra no M3, quando houver vídeos e áudios para guardar.
+
+volumes:
+  pgdata:
+  redisdata:
+  appdata:

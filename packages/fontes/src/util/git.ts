@@ -28,7 +28,19 @@ const git = async (args: string[], cwd: string, authHeader?: string): Promise<st
 export const checkout = async (o: CheckoutOptions): Promise<{ sha: string; branch: string }> => {
   if (!existsSync(join(o.dir, '.git'))) {
     await mkdir(o.dir, { recursive: true });
-    await git(['clone', '--depth', '1', '--no-tags', ...(o.branch ? ['--branch', o.branch] : []), o.cloneUrl, '.'], o.dir, o.authHeader);
+    await git(
+      [
+        'clone',
+        '--depth',
+        '1',
+        '--no-tags',
+        ...(o.branch ? ['--branch', o.branch] : []),
+        o.cloneUrl,
+        '.',
+      ],
+      o.dir,
+      o.authHeader,
+    );
   } else {
     const branch = o.branch ?? (await git(['rev-parse', '--abbrev-ref', 'HEAD'], o.dir)).trim();
     await git(['fetch', '--depth', '1', '--no-tags', 'origin', branch], o.dir, o.authHeader);
@@ -43,7 +55,11 @@ export const checkout = async (o: CheckoutOptions): Promise<{ sha: string; branc
 export const listFiles = async (dir: string): Promise<string[]> =>
   (await git(['ls-files', '-z'], dir)).split('\0').filter(Boolean);
 
-export const readTextFile = async (dir: string, path: string, maxBytes: number): Promise<string | null> => {
+export const readTextFile = async (
+  dir: string,
+  path: string,
+  maxBytes: number,
+): Promise<string | null> => {
   const full = join(dir, path);
   const st = await stat(full).catch(() => null);
   if (!st?.isFile() || st.size > maxBytes || st.size === 0) return null;

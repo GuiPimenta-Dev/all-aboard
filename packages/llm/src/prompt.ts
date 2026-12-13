@@ -22,5 +22,7 @@ export const fill = (template: string, vars: Record<string, string>): string =>
   });
 
 /** Material citável: cada Trecho com seu id, para a LLM citar a prova. */
-export const renderSnippets = (items: Array<{ id: string; locator: string; text: string }>): string =>
+export const renderSnippets = (
+  items: Array<{ id: string; locator: string; text: string }>,
+): string =>
   items.map((s) => `<trecho id="${s.id}" local="${s.locator}">\n${s.text}\n</trecho>`).join('\n\n');

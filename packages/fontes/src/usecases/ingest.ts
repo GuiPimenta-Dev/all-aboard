@@ -15,12 +15,16 @@ export interface IngestReport {
  * Varre uma Fonte e grava no Grafo: nós, Trechos (com versão estável) e ligações com prova.
  * Pode rodar de novo sem duplicar nada (decisão 73).
  */
-export const ingestSource = async (deps: Pick<Deps, 'repo' | 'connectors' | 'logger'>, sourceId: string): Promise<Result<IngestReport>> => {
+export const ingestSource = async (
+  deps: Pick<Deps, 'repo' | 'connectors' | 'logger'>,
+  sourceId: string,
+): Promise<Result<IngestReport>> => {
   const { repo, logger } = deps;
   const source = await repo.getSource(sourceId);
   if (!source) return err(domainError('ingest.no_source', `Fonte ${sourceId} não existe`));
   const connector = deps.connectors.get(source.kind);
-  if (!connector) return err(domainError('ingest.no_connector', `sem conector para ${source.kind}`));
+  if (!connector)
+    return err(domainError('ingest.no_connector', `sem conector para ${source.kind}`));
 
   logger.info('varrendo Fonte', { source: source.name, kind: source.kind });
   const scan = await connector.scan(source);
@@ -54,7 +58,10 @@ export const ingestSource = async (deps: Pick<Deps, 'repo' | 'connectors' | 'log
       report.snippets[r.status]++;
       if (r.status !== 'unchanged') changed = true;
     }
-    const removed = await repo.pruneSnippetsOfNode(node.id, item.snippets.map((s) => s.locator));
+    const removed = await repo.pruneSnippetsOfNode(
+      node.id,
+      item.snippets.map((s) => s.locator),
+    );
     report.snippets.removed += removed;
     if (changed || removed) report.changedNodeIds.push(node.id);
   }
@@ -80,7 +87,12 @@ export const ingestSource = async (deps: Pick<Deps, 'repo' | 'connectors' | 'log
   }
 
   await repo.markScanned(sourceId, scan.value.cursor);
-  logger.info('Fonte varrida', { source: source.name, ...report.snippets, items: report.items, removedNodes: report.removedNodes });
+  logger.info('Fonte varrida', {
+    source: source.name,
+    ...report.snippets,
+    items: report.items,
+    removedNodes: report.removedNodes,
+  });
   return ok(report);
 };
 
@@ -97,10 +109,21 @@ const linkItem = async (
   for (const link of item.links) {
     let target = await repo.findNodeByKey(link.targetKind, link.targetKey);
     // Alvo ainda não visto (ex.: ticket de outra Fonte): nasce como esboço e é completado quando a Fonte dele for varrida.
-    target ??= await repo.upsertNode({ kind: link.targetKind, key: link.targetKey, name: link.targetName ?? link.targetKey });
+    target ??= await repo.upsertNode({
+      kind: link.targetKind,
+      key: link.targetKey,
+      name: link.targetName ?? link.targetKey,
+    });
     const proof = link.proofLocator ? await repo.findSnippet(sourceId, link.proofLocator) : null;
     const [fromId, toId] = link.direction === 'out' ? [node.id, target.id] : [target.id, node.id];
-    await repo.upsertEdge({ kind: link.kind, fromId, toId, snippetId: proof?.id ?? null, rationale: link.rationale ?? null, origin });
+    await repo.upsertEdge({
+      kind: link.kind,
+      fromId,
+      toId,
+      snippetId: proof?.id ?? null,
+      rationale: link.rationale ?? null,
+      origin,
+    });
     n++;
   }
   return n;

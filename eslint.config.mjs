@@ -9,14 +9,26 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   {
     files: ['**/*.ts'],
-    rules: { '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }] },
+    rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
+    },
   },
   {
     files: ['packages/domain/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [{ group: ['@onboarded/*', 'drizzle-orm*', 'bullmq', 'pg', 'fastify*'], message: 'O domain não depende de nada (decisão 70).' }] },
+        {
+          patterns: [
+            {
+              group: ['@onboarded/*', 'drizzle-orm*', 'bullmq', 'pg', 'fastify*'],
+              message: 'O domain não depende de nada (decisão 70).',
+            },
+          ],
+        },
       ],
     },
   },
@@ -27,7 +39,16 @@ export default tseslint.config(
         'error',
         {
           patterns: [
-            { group: ['@onboarded/grafo', '@onboarded/fontes', '@onboarded/llm', '@onboarded/api', '@onboarded/worker'], message: 'Pacotes dependem só de @onboarded/domain e @onboarded/shared (decisão 70).' },
+            {
+              group: [
+                '@onboarded/grafo',
+                '@onboarded/fontes',
+                '@onboarded/llm',
+                '@onboarded/api',
+                '@onboarded/worker',
+              ],
+              message: 'Pacotes dependem só de @onboarded/domain e @onboarded/shared (decisão 70).',
+            },
           ],
         },
       ],

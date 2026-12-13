@@ -8,7 +8,9 @@ import type { EmbeddingPort } from '@onboarded/domain';
  */
 export class LocalEmbeddings implements EmbeddingPort {
   readonly dimensions = 384;
-  private extractor: Promise<(texts: string[], opts: Record<string, unknown>) => Promise<{ tolist(): number[][] }>> | null = null;
+  private extractor: Promise<
+    (texts: string[], opts: Record<string, unknown>) => Promise<{ tolist(): number[][] }>
+  > | null = null;
 
   constructor(
     readonly model: string,
@@ -20,7 +22,10 @@ export class LocalEmbeddings implements EmbeddingPort {
       const t = await import('@huggingface/transformers');
       if (this.cacheDir) t.env.cacheDir = this.cacheDir;
       const pipe = await t.pipeline('feature-extraction', this.model, { dtype: 'q8' });
-      return pipe as unknown as (texts: string[], opts: Record<string, unknown>) => Promise<{ tolist(): number[][] }>;
+      return pipe as unknown as (
+        texts: string[],
+        opts: Record<string, unknown>,
+      ) => Promise<{ tolist(): number[][] }>;
     })();
     return this.extractor;
   }

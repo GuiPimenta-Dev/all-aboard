@@ -41,7 +41,10 @@ export const nodes = pgTable(
     key: text('key').notNull(),
     name: text('name').notNull(),
     summary: text('summary'),
-    aliases: text('aliases').array().notNull().default(sql`'{}'::text[]`),
+    aliases: text('aliases')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     sourceId: uuid('source_id').references(() => sources.id, { onDelete: 'cascade' }),
     url: text('url'),
     attributes: jsonb('attributes').$type<Record<string, unknown>>().notNull().default({}),
@@ -72,7 +75,9 @@ export const snippets = pgTable(
     isPublic: boolean('is_public').notNull().default(false),
     embedding: vector('embedding', { dimensions: EMBEDDING_DIMENSIONS }),
     embeddingModel: text('embedding_model'),
-    tsv: tsvector('tsv').generatedAlwaysAs(sql`to_tsvector('simple', coalesce(locator, '') || ' ' || text)`),
+    tsv: tsvector('tsv').generatedAlwaysAs(
+      sql`to_tsvector('simple', coalesce(locator, '') || ' ' || text)`,
+    ),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

@@ -1,5 +1,15 @@
 import { z } from 'zod';
-import { domainError, err, ok, type RawItem, type RawLink, type Result, type ScanResult, type Source, type SourceConnector } from '@onboarded/domain';
+import {
+  domainError,
+  err,
+  ok,
+  type RawItem,
+  type RawLink,
+  type Result,
+  type ScanResult,
+  type Source,
+  type SourceConnector,
+} from '@onboarded/domain';
 import { redactSecrets, truncate } from '@onboarded/shared';
 import { basicAuth, fetchJson } from '../util/http.js';
 import { adfToText, ticketKey } from '../util/text.js';
@@ -17,7 +27,11 @@ interface JiraIssue {
     labels?: string[];
     updated: string;
     parent?: { key: string };
-    issuelinks?: Array<{ type: { outward: string; inward: string }; outwardIssue?: { key: string }; inwardIssue?: { key: string } }>;
+    issuelinks?: Array<{
+      type: { outward: string; inward: string };
+      outwardIssue?: { key: string };
+      inwardIssue?: { key: string };
+    }>;
     comment?: { comments: Array<{ id: string; body: unknown; updated: string }> };
   };
 }
@@ -30,7 +44,8 @@ export class JiraConnector implements SourceConnector {
   async scan(source: Source): Promise<Result<ScanResult>> {
     const cfg = Config.parse(source.config);
     const { JIRA_EMAIL: email, JIRA_TOKEN: token } = this.ctx.env;
-    if (!email || !token) return err(domainError('jira.no_token', 'Falta JIRA_EMAIL ou JIRA_TOKEN no .env'));
+    if (!email || !token)
+      return err(domainError('jira.no_token', 'Falta JIRA_EMAIL ou JIRA_TOKEN no .env'));
     const site = cfg.site.replace(/\/$/, '').replace(/^(?!https?:\/\/)/, 'https://');
     const headers = { authorization: basicAuth(email, token) };
     const since = source.cursor ? ` AND updated >= "${source.cursor}"` : '';
@@ -41,15 +56,28 @@ export class JiraConnector implements SourceConnector {
     let next: string | undefined;
     const max = this.ctx.config.ingest.maxTickets;
     do {
-      const res = await fetchJson<{ issues: JiraIssue[]; nextPageToken?: string }>(`${site}/rest/api/3/search/jql`, {
-        headers,
-        body: {
-          jql,
-          maxResults: 100,
-          nextPageToken: next,
-          fields: ['summary', 'description', 'status', 'issuetype', 'labels', 'updated', 'parent', 'issuelinks', 'comment'],
+      const res = await fetchJson<{ issues: JiraIssue[]; nextPageToken?: string }>(
+        `${site}/rest/api/3/search/jql`,
+        {
+          headers,
+          body: {
+            jql,
+            maxResults: 100,
+            nextPageToken: next,
+            fields: [
+              'summary',
+              'description',
+              'status',
+              'issuetype',
+              'labels',
+              'updated',
+              'parent',
+              'issuelinks',
+              'comment',
+            ],
+          },
         },
-      });
+      );
       if (!res.ok) return res;
       for (const issue of res.value.issues) {
         if (!newest || issue.fields.updated > newest) newest = issue.fields.updated;
@@ -78,7 +106,15 @@ export class JiraConnector implements SourceConnector {
       ...(f.comment?.comments ?? []).slice(-10).flatMap((c) => {
         const body = adfToText(c.body).trim();
         return body.length > 40
-          ? [{ kind: 'ticket' as const, locator: `${issue.key}#comment-${c.id}`, version: c.updated, text: redactSecrets(`${issue.key} (comentário): ${truncate(body, 3000)}`), url: `${url}?focusedCommentId=${c.id}` }]
+          ? [
+              {
+                kind: 'ticket' as const,
+                locator: `${issue.key}#comment-${c.id}`,
+                version: c.updated,
+                text: redactSecrets(`${issue.key} (comentário): ${truncate(body, 3000)}`),
+                url: `${url}?focusedCommentId=${c.id}`,
+              },
+            ]
           : [];
       }),
     ];
@@ -87,7 +123,11 @@ export class JiraConnector implements SourceConnector {
     const related = [
       ...(f.parent ? [{ rel: 'parent', key: f.parent.key }] : []),
       ...(f.issuelinks ?? []).flatMap((l) =>
-        l.outwardIssue ? [{ rel: l.type.outward, key: l.outwardIssue.key }] : l.inwardIssue ? [{ rel: l.type.inward, key: l.inwardIssue.key }] : [],
+        l.outwardIssue
+          ? [{ rel: l.type.outward, key: l.outwardIssue.key }]
+          : l.inwardIssue
+            ? [{ rel: l.type.inward, key: l.inwardIssue.key }]
+            : [],
       ),
     ];
     return {
@@ -96,7 +136,12 @@ export class JiraConnector implements SourceConnector {
       name: `${issue.key} ${f.summary}`,
       summary: truncate(description || f.summary, 400),
       url,
-      attributes: { type: f.issuetype?.name, status: f.status?.name, labels: f.labels ?? [], related },
+      attributes: {
+        type: f.issuetype?.name,
+        status: f.status?.name,
+        labels: f.labels ?? [],
+        related,
+      },
       snippets,
       links,
     };

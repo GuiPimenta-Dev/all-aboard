@@ -1,11 +1,23 @@
 import { z } from 'zod';
-import { domainError, err, ok, type Result, type ScanResult, type Source, type SourceConnector } from '@onboarded/domain';
+import {
+  domainError,
+  err,
+  ok,
+  type Result,
+  type ScanResult,
+  type Source,
+  type SourceConnector,
+} from '@onboarded/domain';
 import { basicAuth, fetchJson } from '../util/http.js';
 import { scanGitRepo } from './git-repo.js';
 import { parseRepoCursor, pullRequestItem, type NormalizedPullRequest } from './pull-requests.js';
 import type { ConnectorContext } from './context.js';
 
-const Config = z.object({ project: z.string(), branch: z.string().optional(), host: z.string().default('gitlab.com') });
+const Config = z.object({
+  project: z.string(),
+  branch: z.string().optional(),
+  host: z.string().default('gitlab.com'),
+});
 
 interface GlMr {
   iid: number;
@@ -41,23 +53,47 @@ export class GitLabConnector implements SourceConnector {
         include: this.ctx.config.ingest.include,
         exclude: this.ctx.config.ingest.exclude,
         previousSha: cursor.sha,
-        blobUrl: (path, sha, a, b) => `https://${cfg.host}/${cfg.project}/-/blob/${sha}/${path}${a ? `#L${a}${b && b !== a ? `-${b}` : ''}` : ''}`,
+        blobUrl: (path, sha, a, b) =>
+          `https://${cfg.host}/${cfg.project}/-/blob/${sha}/${path}${a ? `#L${a}${b && b !== a ? `-${b}` : ''}` : ''}`,
       });
     } catch (e) {
-      return err(domainError('gitlab.clone', `não consegui clonar ${cfg.project}. Confira o GITLAB_TOKEN.`, e));
+      return err(
+        domainError(
+          'gitlab.clone',
+          `não consegui clonar ${cfg.project}. Confira o GITLAB_TOKEN.`,
+          e,
+        ),
+      );
     }
 
     const prs: NormalizedPullRequest[] = [];
     let newest = cursor.prsUpdatedAt;
     const max = this.ctx.config.ingest.maxPullRequests;
-    const since = cursor.prsUpdatedAt ? `&updated_after=${encodeURIComponent(cursor.prsUpdatedAt)}` : '';
+    const since = cursor.prsUpdatedAt
+      ? `&updated_after=${encodeURIComponent(cursor.prsUpdatedAt)}`
+      : '';
     for (let page = 1; prs.length < max; page++) {
-      const res = await fetchJson<GlMr[]>(`${api}/merge_requests?state=merged&order_by=updated_at&sort=desc&per_page=50&page=${page}${since}`, { headers });
-      if (!res.ok) return res;
+      const res = await fetchJson<GlMr[]>(
+        `${api}/merge_requests?state=merged&order_by=updated_at&sort=desc&per_page=50&page=${page}${since}`,
+        { headers },
+      );
+      if (!res.ok) {
+        // Sem acesso à API de PRs, o código continua entrando; os PRs ficam para a próxima varredura.
+        this.ctx.logger.warn('não consegui listar PRs', {
+          source: source.name,
+          error: res.error.message,
+        });
+        newest = cursor.prsUpdatedAt;
+        prs.length = 0;
+        break;
+      }
       if (!res.value.length) break;
       for (const mr of res.value) {
         if (!newest || mr.updated_at > newest) newest = mr.updated_at;
-        const diffs = await fetchJson<Array<{ new_path: string }>>(`${api}/merge_requests/${mr.iid}/diffs?per_page=100`, { headers });
+        const diffs = await fetchJson<Array<{ new_path: string }>>(
+          `${api}/merge_requests/${mr.iid}/diffs?per_page=100`,
+          { headers },
+        );
         prs.push({
           number: mr.iid,
           title: mr.title,
@@ -74,7 +110,10 @@ export class GitLabConnector implements SourceConnector {
     }
 
     return ok({
-      items: [...repo.items, ...prs.map((p) => pullRequestItem(source.name, 'gitlab', p, repo.moduleRoots))],
+      items: [
+        ...repo.items,
+        ...prs.map((p) => pullRequestItem(source.name, 'gitlab', p, repo.moduleRoots)),
+      ],
       complete: repo.unchanged ? null : { kinds: ['module', 'document'], keys: repo.keys },
       cursor: JSON.stringify({ sha: repo.sha, prsUpdatedAt: newest }),
     });

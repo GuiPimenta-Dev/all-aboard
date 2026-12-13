@@ -1,5 +1,14 @@
 import { z } from 'zod';
-import { domainError, err, ok, type RawItem, type Result, type ScanResult, type Source, type SourceConnector } from '@onboarded/domain';
+import {
+  domainError,
+  err,
+  ok,
+  type RawItem,
+  type Result,
+  type ScanResult,
+  type Source,
+  type SourceConnector,
+} from '@onboarded/domain';
 import { redactSecrets, truncate } from '@onboarded/shared';
 import { fetchJson } from '../util/http.js';
 import { ticketKey } from '../util/text.js';
@@ -46,14 +55,23 @@ export class LinearConnector implements SourceConnector {
     let newest = source.cursor;
     const max = this.ctx.config.ingest.maxTickets;
     do {
-      const res: Result<{ data?: { issues: { nodes: LinearIssue[]; pageInfo: { hasNextPage: boolean; endCursor: string } } }; errors?: unknown }> =
-        await fetchJson('https://api.linear.app/graphql', {
-          headers: { authorization: token },
-          body: { query: QUERY, variables: { team: cfg.team, after, since: source.cursor ?? '1970-01-01T00:00:00Z' } },
-        });
+      const res: Result<{
+        data?: {
+          issues: { nodes: LinearIssue[]; pageInfo: { hasNextPage: boolean; endCursor: string } };
+        };
+        errors?: unknown;
+      }> = await fetchJson('https://api.linear.app/graphql', {
+        headers: { authorization: token },
+        body: {
+          query: QUERY,
+          variables: { team: cfg.team, after, since: source.cursor ?? '1970-01-01T00:00:00Z' },
+        },
+      });
       if (!res.ok) return res;
-      if (!res.value.data) return err(domainError('linear.graphql', 'erro na API do Linear', res.value.errors));
-      const page: { nodes: LinearIssue[]; pageInfo: { hasNextPage: boolean; endCursor: string } } = res.value.data.issues;
+      if (!res.value.data)
+        return err(domainError('linear.graphql', 'erro na API do Linear', res.value.errors));
+      const page: { nodes: LinearIssue[]; pageInfo: { hasNextPage: boolean; endCursor: string } } =
+        res.value.data.issues;
       for (const i of page.nodes) {
         if (!newest || i.updatedAt > newest) newest = i.updatedAt;
         items.push({
@@ -62,12 +80,30 @@ export class LinearConnector implements SourceConnector {
           name: `${i.identifier} ${i.title}`,
           summary: truncate(i.description?.trim() || i.title, 400),
           url: i.url,
-          attributes: { status: i.state?.name, labels: i.labels.nodes.map((l) => l.name), parent: i.parent?.identifier ?? null },
+          attributes: {
+            status: i.state?.name,
+            labels: i.labels.nodes.map((l) => l.name),
+            parent: i.parent?.identifier ?? null,
+          },
           snippets: [
-            { kind: 'ticket', locator: `${i.identifier}#description`, version: i.updatedAt, text: redactSecrets(`${i.identifier}: ${i.title}\n\n${truncate(i.description ?? '', 8000)}`), url: i.url },
+            {
+              kind: 'ticket',
+              locator: `${i.identifier}#description`,
+              version: i.updatedAt,
+              text: redactSecrets(
+                `${i.identifier}: ${i.title}\n\n${truncate(i.description ?? '', 8000)}`,
+              ),
+              url: i.url,
+            },
             ...i.comments.nodes
               .filter((c) => c.body.length > 40)
-              .map((c) => ({ kind: 'ticket' as const, locator: `${i.identifier}#comment-${c.id}`, version: c.updatedAt, text: redactSecrets(`${i.identifier} (comentário): ${truncate(c.body, 3000)}`), url: `${i.url}#comment-${c.id}` })),
+              .map((c) => ({
+                kind: 'ticket' as const,
+                locator: `${i.identifier}#comment-${c.id}`,
+                version: c.updatedAt,
+                text: redactSecrets(`${i.identifier} (comentário): ${truncate(c.body, 3000)}`),
+                url: `${i.url}#comment-${c.id}`,
+              })),
           ],
           links: [],
         });
