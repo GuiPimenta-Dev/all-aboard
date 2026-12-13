@@ -1,0 +1,19 @@
+{
+  "name": "@onboarded/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "pino": "^10.4.0",
+    "yaml": "^2.6.1",
+    "zod": "^4.6.7",
+    "@onboarded/domain": "workspace:*"
+  }
+}
