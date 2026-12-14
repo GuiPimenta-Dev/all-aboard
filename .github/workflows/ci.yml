@@ -26,6 +26,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+      # O render do M3 monta as Cenas com ffmpeg, que não vem na imagem do runner.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
