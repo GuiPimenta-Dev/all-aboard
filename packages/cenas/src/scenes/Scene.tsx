@@ -2,12 +2,13 @@ import { Audio } from 'remotion';
 import type { SceneCompositionProps } from '../schemas.js';
 import {
   CheckpointScene,
-  CodeScene,
   ComparisonScene,
   DefinitionScene,
+  DemoScene,
   FlowScene,
   Frame,
   SlideScene,
+  SystemScene,
   TableScene,
   TimelineScene,
   TitleScene,
@@ -29,12 +30,14 @@ export const Scene = ({ scene, theme, audioSrc, section }: SceneCompositionProps
         return <TableScene data={scene.data} theme={theme} />;
       case 'timeline':
         return <TimelineScene data={scene.data} theme={theme} />;
-      case 'code':
-        return <CodeScene data={scene.data} theme={theme} />;
       case 'comparison':
         return <ComparisonScene data={scene.data} theme={theme} />;
       case 'checkpoint':
         return <CheckpointScene data={scene.data} theme={theme} />;
+      case 'system':
+        return <SystemScene data={scene.data} theme={theme} />;
+      case 'demo':
+        return <DemoScene data={scene.data} theme={theme} />;
     }
   })();
   return (

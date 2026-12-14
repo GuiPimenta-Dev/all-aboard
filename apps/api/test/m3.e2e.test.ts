@@ -138,7 +138,8 @@ describe('narração, render e montagem', () => {
   it('produz o vídeo com áudio, Cena por Cena', async () => {
     const v = (await video.videos.latestVideoOfChapter(chapterId))!;
     const r = await produceVideo(world.pipeline, video, v.id);
-    expect(r.ok).toBe(true);
+    // Mostra o erro do render quando falha, em vez de só "false".
+    expect(r.ok ? 'ok' : r.error.message).toBe('ok');
     if (!r.ok) return;
     expect(r.value.status).toBe('ready');
     const file = await video.storage.getFile(r.value.videoKey!);
