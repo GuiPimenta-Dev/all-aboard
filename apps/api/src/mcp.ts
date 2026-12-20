@@ -194,6 +194,16 @@ export const createMcpServer = (
           : json(ch ?? { error: 'Capítulo não encontrado' });
       },
     );
+    server.registerTool(
+      'ask_chapter',
+      {
+        title: 'Perguntar sobre um Capítulo',
+        description:
+          'Resposta curta a uma Dúvida sobre o Capítulo, só com Trechos citados e conferida pelo Revisor de fidelidade. tooBig = vale virar Pedido.',
+        inputSchema: { id: z.string().uuid(), question: z.string().min(1) },
+      },
+      async ({ id, question }) => json(await learning.ask(id, { question })),
+    );
   }
   return server;
 };

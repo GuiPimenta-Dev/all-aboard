@@ -1,6 +1,6 @@
-import type { ChapterView, TrailSummary, TrailView } from '@onboarded/api/views';
+import type { AnswerView, ChapterView, TrailSummary, TrailView } from '@onboarded/api/views';
 
-export type { ChapterView, TrailSummary, TrailView };
+export type { AnswerView, ChapterView, TrailSummary, TrailView };
 export type SceneView = NonNullable<ChapterView['video']>['scenes'][number];
 
 /** Cliente da API (decisão 74): os tipos vêm das próprias respostas da API. */
@@ -35,6 +35,8 @@ export const api = {
       body: JSON.stringify({ remove: [chapterId] }),
     }),
   chapter: (id: string) => call<ChapterView>(`/chapters/${id}?seen=true`),
+  ask: (chapterId: string, question: string, section: string | null) =>
+    post<AnswerView>(`/chapters/${chapterId}/questions`, { question, section }),
   feedback: (
     chapterId: string,
     body: { kind: 'understood' | 'confused'; note?: string; trailId?: string },

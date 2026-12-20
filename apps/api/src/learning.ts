@@ -1,4 +1,5 @@
 import {
+  answerQuestion,
   chapterToMarkdown,
   editTrail,
   reportConfusion,
@@ -141,6 +142,13 @@ export class LearningApi {
     };
   }
 
+  /** Botão perguntar (decisões 38 e 47). */
+  async ask(chapterId: string, input: { question: string; section?: string | null }) {
+    const r = await answerQuestion(this.deps, chapterId, input);
+    if (!r.ok) throw new Error(r.error.message);
+    return r.value;
+  }
+
   async feedback(
     chapterId: string,
     input: { kind: 'understood' | 'confused'; note?: string; trailId?: string },
@@ -158,4 +166,5 @@ export class LearningApi {
 /** Formatos das respostas, para o web app tipar o que recebe (decisão 74). */
 export type TrailSummary = Awaited<ReturnType<LearningApi['trails']>>[number];
 export type TrailView = NonNullable<Awaited<ReturnType<LearningApi['trail']>>>;
+export type AnswerView = Awaited<ReturnType<LearningApi['ask']>>;
 export type ChapterView = NonNullable<Awaited<ReturnType<LearningApi['chapter']>>>;

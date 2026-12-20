@@ -50,10 +50,10 @@ export const ensureChapter = async (
   return { chapter, created: true };
 };
 
-const sourceNames = async (deps: PipelineDeps): Promise<Map<string, string>> =>
+export const sourceNames = async (deps: PipelineDeps): Promise<Map<string, string>> =>
   new Map((await deps.graph.listSources()).map((s) => [s.id, s.name]));
 
-const toEvidence = (
+export const toEvidence = (
   snippets: Snippet[],
   sources: Map<string, string>,
 ): { refs: EvidenceRef[]; byShort: Map<string, Snippet> } => {
@@ -101,7 +101,7 @@ const sanitize = (
   return { script: { ...draft, sections }, dropped };
 };
 
-const renderForReview = (s: ScriptDraft): string =>
+export const renderForReview = (s: ScriptDraft): string =>
   [
     `# ${s.title}`,
     ...s.sections.map((sec) =>

@@ -89,6 +89,11 @@ O que um dev escreve em texto livre dizendo o que quer aprender; o Onboarded res
 _Avoid_: prompt, pergunta, busca
 _Código_: `Request`
 
+**Dúvida**:
+Uma pergunta curta que o dev faz durante um **Capítulo** pelo botão perguntar; a resposta é curta, cita **Trechos** e passa pelo Revisor de fidelidade. Dúvida grande vira **Pedido**.
+_Avoid_: chat, pergunta solta
+_Código_: `Question`
+
 **Trilha**:
 A lista ordenada de **Capítulos** montada para responder a um **Pedido**, misturando Capítulos reaproveitados e novos.
 _Avoid_: curso, playlist, roteiro

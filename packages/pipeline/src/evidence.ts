@@ -43,7 +43,7 @@ const cap = (snippets: Snippet[]): Snippet[] => {
   return out;
 };
 
-const search = async (
+export const search = async (
   { graph, embeddings }: Pick<PipelineDeps, 'graph' | 'embeddings'>,
   query: string,
   limit: number,

@@ -254,6 +254,24 @@ describe('API e MCP do M2', () => {
     expect(ch.citations.length).toBeGreaterThan(0);
     expect((await app.inject('/openapi.json')).json().paths['/requests']).toBeTruthy();
 
+    // Botão perguntar (decisões 38 e 47): só sai o que tem Trecho; Dúvida grande vira Pedido.
+    const asked = await app.inject({
+      method: 'POST',
+      url: `/chapters/${chapterId}/questions`,
+      payload: { question: 'quem cria o Flight?', section: 'concept' },
+    });
+    expect(asked.statusCode).toBe(200);
+    const answer = asked.json();
+    expect(answer.claims).toHaveLength(1);
+    expect(answer.claims[0].snippets[0].locator).toBeTruthy();
+    expect(answer.tooBig).toBe(false);
+    const big = await app.inject({
+      method: 'POST',
+      url: `/chapters/${chapterId}/questions`,
+      payload: { question: 'me explica tudo sobre mídia' },
+    });
+    expect(big.json().tooBig).toBe(true);
+
     const headers = {
       'content-type': 'application/json',
       accept: 'application/json, text/event-stream',
@@ -270,6 +288,18 @@ describe('API e MCP do M2', () => {
       },
     });
     expect(res.json().result.content[0].text).toContain('## ');
+    const mcpAsk = await app.inject({
+      method: 'POST',
+      url: '/mcp',
+      headers,
+      payload: {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: { name: 'ask_chapter', arguments: { id: chapterId, question: 'o que é?' } },
+      },
+    });
+    expect(JSON.parse(mcpAsk.json().result.content[0].text).claims).toHaveLength(1);
     await app.close();
   });
 });

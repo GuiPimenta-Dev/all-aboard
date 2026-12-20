@@ -38,6 +38,7 @@ import {
   reviewFreshnessTask,
   reviewSensitivityTask,
   triageChangeTask,
+  answerQuestionTask,
   writeScriptTask,
   planScenesTask,
   ElevenLabsNarration,
@@ -136,6 +137,7 @@ export const createContainer = async (
       reviewDidactics: reviewDidacticsTask,
       reviewSensitivity: reviewSensitivityTask,
       triageChange: triageChangeTask,
+      answerQuestion: answerQuestionTask,
     },
     // Assunto sem Fonte num Pedido: o Pesquisador tenta na hora (decisão 30).
     research: async (topics) => {
