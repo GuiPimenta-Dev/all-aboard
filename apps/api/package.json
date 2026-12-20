@@ -28,5 +28,8 @@
     "@onboarded/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "@onboarded/cenas": "workspace:*"
+  },
+  "exports": {
+    "./views": "./src/learning.ts"
   }
 }
