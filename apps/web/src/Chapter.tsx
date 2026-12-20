@@ -3,9 +3,10 @@ import { Thumbnail } from '@remotion/player';
 import { Scene } from '@onboarded/cenas/scene';
 import { Theme, VIDEO, type SceneProps } from '@onboarded/cenas/schemas';
 import { SECTION_TITLES, type ScriptSectionKind } from '@onboarded/domain';
-import { api, type AnswerView, type ChapterView, type SceneView } from './api.js';
+import { api, type AnswerView, type ChapterView, type SceneView, type TrailView } from './api.js';
 import { CHAPTER_STATUS, go } from './labels.js';
 import { toVtt } from './vtt.js';
+import { dueCheckpoint } from './checkpoint.js';
 
 /**
  * Capítulo (ADR 0009): o vídeo para entender e a página interativa para consultar, das mesmas Cenas.
@@ -16,11 +17,17 @@ export const ChapterPage = ({ id, trailId }: { id: string; trailId: string | nul
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(0);
   const [query, setQuery] = useState('');
+  const [askOpen, setAskOpen] = useState(false);
+  const [trail, setTrail] = useState<TrailView | null>(null);
+  // Checagem (decisão 39) em que o vídeo parou, e as que já apareceram.
+  const [checkpoint, setCheckpoint] = useState<SceneView | null>(null);
+  const shown = useRef(new Set<number>());
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     api.chapter(id).then(setCh, (e: Error) => setError(e.message));
-  }, [id]);
+    if (trailId) api.trail(trailId).then(setTrail, () => setTrail(null));
+  }, [id, trailId]);
 
   const video = ch?.video ?? null;
   const vttUrl = useMemo(
@@ -43,6 +50,24 @@ export const ChapterPage = ({ id, trailId }: { id: string; trailId: string | nul
     v.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
   const current = video?.scenes.findLast((s) => s.startMs <= now * 1000);
+  // Pausa no fim de cada checagem, uma vez por visita (decisão 39).
+  const onTime = (v: HTMLVideoElement) => {
+    setNow(v.currentTime);
+    const ms = v.currentTime * 1000;
+    const due = dueCheckpoint(video?.scenes ?? [], ms, shown.current);
+    if (!due) return;
+    shown.current.add(due.index);
+    v.pause();
+    setCheckpoint(due);
+  };
+  // Capítulos pré-requisito que vêm antes deste na Trilha: o atalho do "ainda não".
+  const items = trail?.trail.items ?? [];
+  const here = items.findIndex((i) => i.chapterId === id);
+  const prerequisites = items
+    .slice(0, Math.max(0, here))
+    .filter((i) => i.reason === 'prerequisite')
+    .map((i) => trail!.chapters.find((c) => c.chapterId === i.chapterId))
+    .filter((c) => c !== undefined);
   const q = query.trim().toLowerCase();
   const match = (t: string) => !q || t.toLowerCase().includes(q);
   // Seções do Roteiro, mais as de Cenas que não batem com nenhuma (para nenhuma Cena sumir).
@@ -81,7 +106,8 @@ export const ChapterPage = ({ id, trailId }: { id: string; trailId: string | nul
             ref={videoRef}
             src={video.url}
             controls
-            onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)}
+            onTimeUpdate={(e) => onTime(e.currentTarget)}
+            onPlay={() => setCheckpoint(null)}
           >
             {/* Legendas desligadas por padrão (decisão 40). */}
             {vttUrl ? (
@@ -102,11 +128,36 @@ export const ChapterPage = ({ id, trailId }: { id: string; trailId: string | nul
         <p className="muted">Vídeo: {CHAPTER_STATUS[video.status] ?? video.status}</p>
       ) : null}
 
+      {checkpoint ? (
+        <Checkpoint
+          scene={checkpoint}
+          prerequisites={prerequisites}
+          trailId={trailId}
+          onContinue={() => {
+            setCheckpoint(null);
+            void videoRef.current?.play();
+          }}
+          onReview={() => {
+            const first = video?.scenes.find((s) => s.section === checkpoint.section);
+            setCheckpoint(null);
+            seek(first?.startMs ?? checkpoint.startMs);
+          }}
+          onAsk={() => {
+            setCheckpoint(null);
+            setAskOpen(true);
+          }}
+        />
+      ) : null}
       <Ask
         chapterId={ch.id}
         trailId={trailId}
-        section={current?.section ?? null}
-        pause={() => videoRef.current?.pause()}
+        section={(checkpoint ?? current)?.section ?? null}
+        open={askOpen}
+        onOpen={() => {
+          videoRef.current?.pause();
+          setAskOpen(true);
+        }}
+        onClose={() => setAskOpen(false)}
       />
       <Feedback chapterId={ch.id} trailId={trailId} />
 
@@ -237,6 +288,59 @@ const SceneStill = ({ scene, theme }: { scene: SceneView; theme: Theme }) => {
 };
 
 /**
+ * Checagem leve no fim de uma parte (decisão 39): "faz sentido?". Se não, atalhos para rever a
+ * parte, para o Capítulo pré-requisito ou para perguntar. Sem quiz e sem nota.
+ */
+const Checkpoint = ({
+  scene,
+  prerequisites,
+  trailId,
+  onContinue,
+  onReview,
+  onAsk,
+}: {
+  scene: SceneView;
+  prerequisites: Array<{ chapterId: string; title: string }>;
+  trailId: string | null;
+  onContinue: () => void;
+  onReview: () => void;
+  onAsk: () => void;
+}) => {
+  const [unsure, setUnsure] = useState(false);
+  const d = scene.data as { question?: string; hint?: string };
+  return (
+    <section className="card stack checkpoint">
+      <strong>{d.question ?? 'Faz sentido?'}</strong>
+      {d.hint ? <span className="muted">{d.hint}</span> : null}
+      {unsure ? (
+        <div className="row">
+          <button className="ghost" onClick={onReview}>
+            Rever esta parte
+          </button>
+          {prerequisites.map((c) => (
+            <a
+              key={c.chapterId}
+              className="button ghost"
+              href={`#/capitulo/${c.chapterId}${trailId ? `?trilha=${trailId}` : ''}`}
+            >
+              Ver antes: {c.title}
+            </a>
+          ))}
+          <button onClick={onAsk}>Perguntar</button>
+        </div>
+      ) : (
+        <div className="row">
+          <button onClick={onContinue}>Sim, continuar</button>
+          <button className="ghost" onClick={() => setUnsure(true)}>
+            Ainda não
+          </button>
+        </div>
+      )}
+    </section>
+  );
+};
+
+/**
  * Botão perguntar (decisões 38 e 47): pausa o vídeo e manda a Dúvida com a seção em que o dev está.
  * A resposta só traz o que o Revisor de fidelidade confirmou; Dúvida grande pode virar Pedido.
  */
@@ -244,14 +348,17 @@ const Ask = ({
   chapterId,
   trailId,
   section,
-  pause,
+  open,
+  onOpen,
+  onClose,
 }: {
   chapterId: string;
   trailId: string | null;
   section: string | null;
-  pause: () => void;
+  open: boolean;
+  onOpen: () => void;
+  onClose: () => void;
 }) => {
-  const [open, setOpen] = useState(false);
   const [question, setQuestion] = useState('');
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<AnswerView | null>(null);
@@ -260,14 +367,7 @@ const Ask = ({
   if (!open)
     return (
       <div className="row">
-        <button
-          onClick={() => {
-            pause();
-            setOpen(true);
-          }}
-        >
-          Perguntar
-        </button>
+        <button onClick={onOpen}>Perguntar</button>
       </div>
     );
 
@@ -300,7 +400,7 @@ const Ask = ({
         <button type="submit" disabled={busy || !question.trim()}>
           {busy ? 'Procurando nas Fontes…' : 'Perguntar'}
         </button>
-        <button type="button" className="ghost" onClick={() => setOpen(false)}>
+        <button type="button" className="ghost" onClick={onClose}>
           Fechar
         </button>
       </form>

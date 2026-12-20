@@ -87,6 +87,9 @@ main {
   border-radius: 14px;
   padding: 20px;
 }
+.card.checkpoint {
+  border-color: var(--accent);
+}
 .card.warn {
   border-color: color-mix(in srgb, var(--warn) 50%, var(--line));
 }
@@ -111,7 +114,14 @@ button:disabled {
   opacity: 0.5;
   cursor: default;
 }
-button.ghost {
+a.button {
+  border-radius: 10px;
+  padding: 9px 16px;
+  font-weight: 600;
+  text-decoration: none;
+}
+button.ghost,
+a.button.ghost {
   background: transparent;
   border: 1px solid var(--line);
   color: var(--text);
