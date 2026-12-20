@@ -42,6 +42,14 @@ export interface ChapterVideo {
   updatedAt: Date;
 }
 
+/**
+ * Uso medido (decisão 42): o que os devs fazem em cada Cena, somado. Nunca guarda quem fez.
+ * `reached` conta visitas que chegaram à Cena; a queda de uma Cena para a seguinte é o abandono.
+ */
+export const USAGE_KINDS = ['reached', 'pause', 'rewind', 'question', 'unsure'] as const;
+export type UsageKind = (typeof USAGE_KINDS)[number];
+export type SceneUsage = { sceneIndex: number } & Record<UsageKind, number>;
+
 /** Ativo já produzido para um hash de Cena (reaproveitamento entre versões e Capítulos). */
 export interface SceneAsset {
   hash: string;
@@ -68,6 +76,9 @@ export interface VideoRepository {
   ): Promise<void>;
   findSceneAsset(hash: string): Promise<SceneAsset | null>;
   saveSceneAsset(asset: SceneAsset): Promise<void>;
+  /** Soma eventos de uso às Cenas do vídeo (decisão 42). */
+  addUsage(videoId: string, events: Array<{ scene: number; kind: UsageKind }>): Promise<void>;
+  usageOfVideo(videoId: string): Promise<SceneUsage[]>;
 }
 
 export interface NarrationPort {

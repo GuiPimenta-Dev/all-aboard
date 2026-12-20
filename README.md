@@ -98,6 +98,7 @@ pnpm dev:web   # http://127.0.0.1:5173
 - **Capítulo**: o vídeo com a lista de Cenas (clique para pular) e legendas desligadas por padrão, e a página para consultar (ADR 0009): as mesmas Cenas desenhadas pelos componentes do vídeo, o Roteiro com o link de cada Trecho, as lacunas e a busca.
 - "Não entendi" vira Pedido e acrescenta Capítulos à Trilha.
 - **Checagens** (decisão 39): o vídeo para no fim de cada "faz sentido?". "Ainda não" oferece rever a parte, ver antes o Capítulo pré-requisito da Trilha ou perguntar. Sem quiz.
+- **Uso medido** (decisão 42): o player soma, por Cena, quantas visitas chegaram até ela, pausas, voltas, Dúvidas e "ainda não". Nunca guarda quem fez. O Capítulo mostra visitas, quantas chegam ao fim e onde mais gente para; as Dúvidas ficam guardadas no Capítulo.
 - **Perguntar** pausa o vídeo e responde curto, só com Trechos citados e o que o Revisor de fidelidade confirmou, sabendo em que parte do Capítulo você está (decisões 38 e 47). Dúvida grande pode virar Pedido. Pelo MCP: `ask_chapter`.
 
 ## Inspecionar o grafo pelo MCP

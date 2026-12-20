@@ -10,7 +10,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { z } from 'zod';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
-import { NODE_KINDS, type NodeKind, type StoragePort } from '@onboarded/domain';
+import { NODE_KINDS, USAGE_KINDS, type NodeKind, type StoragePort } from '@onboarded/domain';
 import { createMcpServer, type McpActions } from './mcp.js';
 import type { GraphQueries } from './queries.js';
 import type { LearningApi } from './learning.js';
@@ -160,6 +160,25 @@ export const buildServer = async (
       async (req, reply) =>
         (await learning.chapter(req.params.id, { markSeen: req.query.seen })) ??
         reply.code(404).send({ error: 'Capítulo não encontrado' }),
+    );
+    app.post(
+      '/chapters/:id/usage',
+      {
+        schema: {
+          params: z.object({ id: z.string().uuid() }),
+          body: z.object({
+            videoId: z.string().uuid(),
+            events: z
+              .array(z.object({ scene: z.number().int().min(0), kind: z.enum(USAGE_KINDS) }))
+              .min(1)
+              .max(100),
+          }),
+        },
+      },
+      async (req, reply) =>
+        (await learning.usage(req.params.id, req.body))
+          ? reply.code(204).send()
+          : reply.code(404).send({ error: 'vídeo não é deste Capítulo' }),
     );
     app.post(
       '/chapters/:id/questions',
