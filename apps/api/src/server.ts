@@ -8,7 +8,8 @@ import {
 } from 'fastify-type-provider-zod';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
-import { createReadStream } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
+import { extname, join } from 'node:path';
 import { stat } from 'node:fs/promises';
 import { NODE_KINDS, USAGE_KINDS, type NodeKind, type StoragePort } from '@onboarded/domain';
 import { createMcpServer, type McpActions } from './mcp.js';
@@ -21,9 +22,19 @@ const Kind = z.enum(NODE_KINDS as [NodeKind, ...NodeKind[]]);
 export const buildServer = async (
   q: GraphQueries,
   actions: McpActions = {},
-  opts: { logger?: boolean; learning?: LearningApi; storage?: StoragePort } = {},
+  opts: {
+    logger?: boolean;
+    learning?: LearningApi;
+    storage?: StoragePort;
+    /** Pasta do web app já construído (apps/web/dist): a API serve a página em "/" (decisão 63). */
+    webDir?: string | null;
+  } = {},
 ): Promise<FastifyInstance> => {
-  const app = Fastify({ logger: opts.logger ?? true }).withTypeProvider<ZodTypeProvider>();
+  const app = Fastify({
+    logger: opts.logger ?? true,
+    // O web app chama /api/...; aqui as rotas não têm o prefixo.
+    rewriteUrl: (req) => (req.url?.startsWith('/api/') ? req.url.slice(4) : (req.url ?? '/')),
+  }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   await app.register(swagger, {
@@ -207,6 +218,30 @@ export const buildServer = async (
       },
       async (req) => learning.feedback(req.params.id, req.body),
     );
+  }
+
+  if (opts.webDir) {
+    const dir = opts.webDir;
+    const TYPES: Record<string, string> = {
+      '.js': 'text/javascript',
+      '.css': 'text/css',
+      '.svg': 'image/svg+xml',
+      '.png': 'image/png',
+      '.woff2': 'font/woff2',
+    };
+    app.get('/', { schema: { hide: true } }, async (_req, reply) =>
+      reply.type('text/html').send(createReadStream(join(dir, 'index.html'))),
+    );
+    app.get('/assets/*', { schema: { hide: true } }, async (req, reply) => {
+      const name = (req.params as { '*': string })['*'];
+      const file = join(dir, 'assets', name);
+      if (!name || name.includes('..') || !existsSync(file))
+        return reply.code(404).send({ error: 'não encontrado' });
+      return reply
+        .type(TYPES[extname(file)] ?? 'application/octet-stream')
+        .header('cache-control', 'public, max-age=31536000, immutable')
+        .send(createReadStream(file));
+    });
   }
 
   // Vídeos e áudios (armazenamento local ou S3), com suporte a Range para o player.

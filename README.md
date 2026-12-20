@@ -94,6 +94,8 @@ pnpm dev:api   # a API precisa estar no ar
 pnpm dev:web   # http://127.0.0.1:5173
 ```
 
+Fora do desenvolvimento, a própria API serve o web app: `pnpm --filter @onboarded/web build` uma vez, e a página fica em `http://127.0.0.1:3000/` (a imagem do Compose já vem com ele construído).
+
 - **Pedido → Trilha**: escreva o que quer entender e escolha o idioma (fica guardado no navegador); a Trilha mostra cada Capítulo sendo feito (Roteiro, Revisores, Cenas, narração, render). Em rascunho dá para tirar Capítulos antes de gerar; quando fica pronta, o navegador avisa.
 - **Capítulo**: o vídeo com a lista de Cenas (clique para pular) e legendas desligadas por padrão, e a página para consultar (ADR 0009): as mesmas Cenas desenhadas pelos componentes do vídeo, o Roteiro com o link de cada Trecho, as lacunas e a busca.
 - "Não entendi" vira Pedido e acrescenta Capítulos à Trilha.
