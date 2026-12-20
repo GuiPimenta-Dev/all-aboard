@@ -204,6 +204,48 @@ export const reviewFreshnessTask = reviewer('freshness', 'strong');
 export const reviewDidacticsTask = reviewer('didactics', 'strong');
 export const reviewSensitivityTask = reviewer('sensitivity', 'fast');
 
+// ------------------------------------------------------------ answer-question (decisões 38 e 47)
+
+export const AnswerQuestionInput = z.object({
+  organization: z.string(),
+  language: z.string(),
+  chapter: z.string(),
+  /** O trecho do Capítulo em que o dev está, se a página souber. */
+  moment: z.string().nullable().default(null),
+  question: z.string().min(1),
+  snippets: z.array(EvidenceSnippet),
+});
+export const AnswerQuestionOutput = z.object({
+  claims: z
+    .array(z.object({ id: z.string(), text: z.string().min(1), snippetIds: z.array(z.string()) }))
+    .max(3),
+  tooBig: z.boolean(),
+});
+
+const answerPrompt = loadPrompt('answer-question');
+export const answerQuestionTask: LlmTask<
+  z.input<typeof AnswerQuestionInput>,
+  z.infer<typeof AnswerQuestionOutput>,
+  z.infer<typeof AnswerQuestionInput>
+> = {
+  name: 'answer-question',
+  version: answerPrompt.version,
+  tier: 'fast',
+  input: AnswerQuestionInput,
+  output: AnswerQuestionOutput,
+  render: (i) =>
+    fill(answerPrompt.template, {
+      organization: i.organization,
+      language: i.language,
+      chapter: i.chapter,
+      moment: i.moment
+        ? `\nNeste momento o Capítulo está dizendo:\n<momento>\n${i.moment}\n</momento>\n`
+        : '',
+      question: i.question,
+      snippets: renderEvidence(i.snippets),
+    }),
+};
+
 // ------------------------------------------------------------ triage-change (ADR 0008)
 
 export const TriageInput = z.object({

@@ -40,6 +40,7 @@ import {
   reviewFreshnessTask,
   reviewSensitivityTask,
   triageChangeTask,
+  answerQuestionTask,
   writeScriptTask,
 } from '@onboarded/llm';
 import type { PipelineDeps } from '@onboarded/pipeline';
@@ -278,6 +279,17 @@ export class FakeLlm implements LlmPort {
           seeAlso: [],
         };
       }
+      case 'answer-question': {
+        const snippets = input.snippets as Snip[];
+        const question = String(input.question);
+        return {
+          tooBig: question.includes('tudo'),
+          claims: [
+            { id: 'r1', text: `Sobre ${question}: veja as Fontes.`, snippetIds: [snippets[0]!.id] },
+            { id: 'r2', text: 'Inventado sem prova.', snippetIds: ['tNaoExiste'] },
+          ],
+        };
+      }
       case 'review-sensitivity': {
         const script = String(input.script);
         const m = /\((a\d+)\) [^\n]*@acme\.com/.exec(script);
@@ -462,6 +474,7 @@ export const createWorld = async (): Promise<World> => {
       reviewDidactics: reviewDidacticsTask,
       reviewSensitivity: reviewSensitivityTask,
       triageChange: triageChangeTask,
+      answerQuestion: answerQuestionTask,
     },
     research: async (topics) => void (await runResearcher(deps, { topics })),
   };

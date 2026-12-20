@@ -82,6 +82,19 @@ export interface TriageOut {
   reason: string;
 }
 
+export interface AnswerQuestionIn {
+  organization: string;
+  language: string;
+  chapter: string;
+  moment?: string | null;
+  question: string;
+  snippets: EvidenceRef[];
+}
+export interface AnswerQuestionOut {
+  claims: Array<{ id: string; text: string; snippetIds: string[] }>;
+  tooBig: boolean;
+}
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export interface PipelineTasks {
   planTrail: LlmTask<PlanTrailIn, PlanTrailOut, any>;
@@ -91,6 +104,7 @@ export interface PipelineTasks {
   reviewDidactics: LlmTask<ReviewIn, ReviewOut, any>;
   reviewSensitivity: LlmTask<ReviewIn, ReviewOut, any>;
   triageChange: LlmTask<TriageIn, TriageOut, any>;
+  answerQuestion: LlmTask<AnswerQuestionIn, AnswerQuestionOut, any>;
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 

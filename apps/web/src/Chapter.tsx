@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Thumbnail } from '@remotion/player';
 import { Scene } from '@onboarded/cenas/scene';
 import { Theme, VIDEO, type SceneProps } from '@onboarded/cenas/schemas';
 import { SECTION_TITLES, type ScriptSectionKind } from '@onboarded/domain';
-import { api, type ChapterView, type SceneView } from './api.js';
+import { api, type AnswerView, type ChapterView, type SceneView } from './api.js';
 import { CHAPTER_STATUS, go } from './labels.js';
 import { toVtt } from './vtt.js';
 
@@ -102,6 +102,12 @@ export const ChapterPage = ({ id, trailId }: { id: string; trailId: string | nul
         <p className="muted">Vídeo: {CHAPTER_STATUS[video.status] ?? video.status}</p>
       ) : null}
 
+      <Ask
+        chapterId={ch.id}
+        trailId={trailId}
+        section={current?.section ?? null}
+        pause={() => videoRef.current?.pause()}
+      />
       <Feedback chapterId={ch.id} trailId={trailId} />
 
       <div className="row">
@@ -227,6 +233,121 @@ const SceneStill = ({ scene, theme }: { scene: SceneView; theme: Theme }) => {
       }}
       style={{ width: '100%' }}
     />
+  );
+};
+
+/**
+ * Botão perguntar (decisões 38 e 47): pausa o vídeo e manda a Dúvida com a seção em que o dev está.
+ * A resposta só traz o que o Revisor de fidelidade confirmou; Dúvida grande pode virar Pedido.
+ */
+const Ask = ({
+  chapterId,
+  trailId,
+  section,
+  pause,
+}: {
+  chapterId: string;
+  trailId: string | null;
+  section: string | null;
+  pause: () => void;
+}) => {
+  const [open, setOpen] = useState(false);
+  const [question, setQuestion] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [answer, setAnswer] = useState<AnswerView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!open)
+    return (
+      <div className="row">
+        <button
+          onClick={() => {
+            pause();
+            setOpen(true);
+          }}
+        >
+          Perguntar
+        </button>
+      </div>
+    );
+
+  const ask = (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setAnswer(null);
+    setError(null);
+    api
+      .ask(chapterId, question, section)
+      .then(setAnswer, (err: Error) => setError(err.message))
+      .finally(() => setBusy(false));
+  };
+  // Vira Pedido e acrescenta Capítulos à Trilha, como o "não entendi" (decisão 9).
+  const toRequest = (id: string) =>
+    void api
+      .feedback(chapterId, { kind: 'confused', note: question, trailId: id })
+      .then(() => go(`/trilha/${id}`));
+
+  return (
+    <section className="card stack">
+      <form className="row" onSubmit={ask}>
+        <input
+          className="grow"
+          autoFocus
+          placeholder="Qual é a sua dúvida?"
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+        />
+        <button type="submit" disabled={busy || !question.trim()}>
+          {busy ? 'Procurando nas Fontes…' : 'Perguntar'}
+        </button>
+        <button type="button" className="ghost" onClick={() => setOpen(false)}>
+          Fechar
+        </button>
+      </form>
+      {error ? <p className="error">{error}</p> : null}
+      {answer ? (
+        <>
+          {answer.claims.length ? (
+            <ul className="claims">
+              {answer.claims.map((c, i) => (
+                <li key={i}>
+                  {c.text}{' '}
+                  {c.snippets.map((s) => (
+                    <a
+                      key={s.snippetId}
+                      className="cite"
+                      href={s.url ?? undefined}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={`${s.locator}${s.isPublic ? ' (página pública)' : ''}`}
+                    >
+                      [{s.locator}]
+                    </a>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">Não achei nada nas Fontes que responda isso com segurança.</p>
+          )}
+          {answer.dropped ? (
+            <p className="muted small">
+              {answer.dropped} parte(s) da resposta saíram porque o Revisor não confirmou.
+            </p>
+          ) : null}
+          {trailId && (answer.tooBig || !answer.claims.length) ? (
+            <div className="row">
+              <span className="muted">
+                {answer.tooBig ? 'Isso dá um Capítulo inteiro.' : 'Quer que vire um Pedido?'}
+              </span>
+              <button className="ghost" onClick={() => toRequest(trailId)}>
+                Acrescentar à Trilha
+              </button>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+    </section>
   );
 };
 

@@ -162,6 +162,19 @@ export const buildServer = async (
         reply.code(404).send({ error: 'Capítulo não encontrado' }),
     );
     app.post(
+      '/chapters/:id/questions',
+      {
+        schema: {
+          params: z.object({ id: z.string().uuid() }),
+          body: z.object({
+            question: z.string().trim().min(1).max(1000),
+            section: z.string().nullable().optional(),
+          }),
+        },
+      },
+      async (req) => learning.ask(req.params.id, req.body),
+    );
+    app.post(
       '/chapters/:id/feedback',
       {
         schema: {
