@@ -6,14 +6,26 @@ Marcos prontos:
 
 - **M1**: Fontes, Pesquisador e grafo em Postgres com pgvector, com um servidor MCP para inspecionar tudo.
 - **M2**: Pedido → Trilha → Roteiro → Revisores, ainda em texto (Markdown com notas que levam a cada Trecho).
+- **M3**: vídeo dos Capítulos com Remotion, narração e reaproveitamento de Cenas.
 
-As decisões estão em [`docs/`](docs/) (`GRILLS.md`, `grills/`, `adr/`, `GLOSSARY.md`).
+## Onde está cada coisa
+
+- [`docs/GRILLS.md`](docs/GRILLS.md): o mapa da série de grills (0 a 13) e o que cada um decidiu. Comece por aqui.
+- [`docs/grills/`](docs/grills/): as decisões de cada grill, numeradas (as "decisões N" citadas no código).
+- [`docs/adr/`](docs/adr/): os ADRs (0001 a 0021).
+- [`docs/GLOSSARY.md`](docs/GLOSSARY.md): o vocabulário do domínio e o nome em inglês que o código usa para cada termo (decisão 68).
+- [`docs/referencias/`](docs/referencias/): pesquisas de apoio (Unblocked, bancos de grafo, ferramentas de vídeo).
+- [`demos/`](demos/): vídeos de referência (Cenas do M3 e os três protótipos de estilo, com o fonte Remotion). Veja [`demos/README.md`](demos/README.md).
+- [`CLAUDE.md`](CLAUDE.md): as regras do código para quem (ou o que) for mexer nele.
 
 ## Como rodar
 
-Pré-requisitos: Node 22, pnpm 10, Docker e o [Claude Code](https://claude.com/claude-code) logado na sua conta (`claude` no terminal).
+Pré-requisitos: Node 22, pnpm 10, Docker e o [Claude Code](https://claude.com/claude-code) logado na sua conta (`claude` no terminal). Para o vídeo (M3), também ffmpeg.
 
 ```bash
+git clone https://github.com/GuiPimenta-Dev/all-aboard.git
+cd all-aboard
+corepack enable                         # traz o pnpm na versão do package.json
 pnpm install
 cp .env.example .env                    # tokens das Fontes que você usar
 cp onboarded.example.yaml onboarded.yaml  # Organização e Fontes
@@ -113,7 +125,8 @@ packages/
   container/    raiz de composição: liga portas a adaptadores
   shared/       env, onboarded.yaml, logger, remoção de segredos
 deploy/         docker-compose.yml e Dockerfile
-docs/           grills, ADRs e glossário
+docs/           grills, ADRs, glossário e referências
+demos/          vídeos de referência e protótipos de estilo (fora do workspace)
 ```
 
 `web/` (decisão 64) entra no M4.

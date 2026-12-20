@@ -4,7 +4,7 @@ import tseslint from 'typescript-eslint';
 // Decisão 70: domain não depende de nada; grafo, fontes e llm só do domain (e shared);
 // os apps ligam portas a adaptadores.
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/node_modules/**', '**/drizzle/**', 'docs/**'] },
+  { ignores: ['**/dist/**', '**/node_modules/**', '**/drizzle/**', 'docs/**', 'demos/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
