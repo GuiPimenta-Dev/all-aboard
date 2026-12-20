@@ -28,7 +28,10 @@ export class LearningApi {
       (await this.video.videos.videoOfVersion(versionId)) ??
       (await this.video.videos.latestVideoOfChapter(chapterId));
     if (!v) return null;
+    // Tema da Identidade visual: a página interativa desenha as mesmas Cenas do vídeo (decisão 75).
+    const { theme } = await this.video.brand(v.language);
     return {
+      theme,
       status: v.status,
       statusReason: v.statusReason,
       url: v.videoKey ? await this.video.storage.url(v.videoKey) : null,
@@ -39,6 +42,9 @@ export class LearningApi {
           index: number;
           type: string;
           section: string;
+          data: Record<string, unknown>;
+          narration: string;
+          claimIds: string[];
           startMs: number;
           durationMs: number | null;
           snippetIds: string[];
@@ -49,6 +55,9 @@ export class LearningApi {
           index: s.index,
           type: s.type,
           section: s.section,
+          data: s.data,
+          narration: s.narration,
+          claimIds: s.claimIds,
           startMs: prev ? prev.startMs + (prev.durationMs ?? 0) : 0,
           durationMs: s.durationMs,
           snippetIds: s.snippetIds,
@@ -145,3 +154,8 @@ export class LearningApi {
     return { ok: true };
   }
 }
+
+/** Formatos das respostas, para o web app tipar o que recebe (decisão 74). */
+export type TrailSummary = Awaited<ReturnType<LearningApi['trails']>>[number];
+export type TrailView = NonNullable<Awaited<ReturnType<LearningApi['trail']>>>;
+export type ChapterView = NonNullable<Awaited<ReturnType<LearningApi['chapter']>>>;

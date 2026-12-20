@@ -6,7 +6,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./remotion-root": "./src/remotion/index.ts",
-    "./render": "./src/render.ts"
+    "./render": "./src/render.ts",
+    "./scene": "./src/scenes/Scene.tsx",
+    "./schemas": "./src/schemas.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",
