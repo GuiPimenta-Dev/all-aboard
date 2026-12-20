@@ -139,8 +139,7 @@ describe('narração, render e montagem', () => {
   it('produz o vídeo com áudio, Cena por Cena', async () => {
     const v = (await video.videos.latestVideoOfChapter(chapterId))!;
     const r = await produceVideo(world.pipeline, video, v.id);
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
+    if (!r.ok) throw new Error(r.error.message);
     expect(r.value.status).toBe('ready');
     const file = await video.storage.getFile(r.value.videoKey!);
     const streams = execFileSync('ffprobe', [
