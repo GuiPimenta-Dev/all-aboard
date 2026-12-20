@@ -105,7 +105,7 @@ export const SceneData = {
         .array(
           z.object({
             from: short(30),
-            to: short(30),
+            to: short(30).describe('igual a from: ação interna do nó (ex.: confere a cota)'),
             label: short(90),
             carry: Icon.optional().describe('o que viaja nesta chamada (padrão: envelope)'),
           }),
@@ -128,12 +128,6 @@ export const SceneData = {
               path: ['steps', i, end],
               message: `nó desconhecido: ${st[end]}`,
             });
-        if (st.from === st.to)
-          ctx.addIssue({
-            code: 'custom',
-            path: ['steps', i],
-            message: 'passo de um nó para ele mesmo',
-          });
       });
     }),
   comparison: z.object({

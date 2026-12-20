@@ -18,6 +18,12 @@ describe('Cena system (ADR 0021)', () => {
     );
   });
 
+  it('aceita ação interna (passo de um nó para ele mesmo)', () => {
+    expect(
+      parseSceneData('system', system([{ from: 'b', to: 'b', label: 'confere a cota' }])).ok,
+    ).toBe(true);
+  });
+
   it('recusa passo para nó desconhecido e ícone fora da Biblioteca', () => {
     const r = parseSceneData('system', system([{ from: 'a', to: 'x', label: 'chama' }]));
     expect(r.ok).toBe(false);

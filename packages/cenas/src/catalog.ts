@@ -10,7 +10,7 @@ const DESCRIPTIONS: Record<SceneType, string> = {
   table: 'Tabela de 2 a 4 colunas e até 6 linhas. Para comparar atributos, estados ou campos.',
   timeline: 'Linha do tempo com 2 a 6 eventos. Para ciclos de vida e ordem de acontecimentos.',
   system:
-    'Mapa da arquitetura: de 2 a 7 nós (serviço, banco, provedor, pessoa...) em até 3 colunas, cada um com uma ilustração, e de 1 a 6 passos de uma chamada animada entre eles (quem fala com quem, quem autentica em quem, o que viaja). Só nomes de serviços, nunca código, arquivo ou função.',
+    'Mapa da arquitetura: de 2 a 7 nós (serviço, banco, provedor, pessoa...) em até 3 colunas, cada um com uma ilustração, e de 1 a 6 passos de uma chamada animada entre eles (quem fala com quem, quem autentica em quem, o que viaja). Um passo com from = to é uma ação dentro do próprio nó. Só nomes de serviços, nunca código, arquivo ou função.',
   comparison:
     'Dois lados lado a lado (ex.: certo × errado, A × B). Para erros comuns e conflitos entre Fontes.',
   checkpoint:

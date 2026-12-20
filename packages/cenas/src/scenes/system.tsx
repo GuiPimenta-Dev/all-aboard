@@ -61,7 +61,12 @@ export const SystemScene = ({ data, theme }: { data: SceneDataOf<'system'>; them
   const slot = (durationInFrames * 0.72) / data.steps.length;
   const current = Math.min(data.steps.length - 1, Math.floor((frame - t0) / slot));
 
-  const edges = [...new Map(data.steps.map((s) => [`${s.from}>${s.to}`, s])).values()];
+  // Passo de um nó para ele mesmo é ação interna: não tem ligação; o ícone salta em cima do nó.
+  const edges = [
+    ...new Map(
+      data.steps.filter((s) => s.from !== s.to).map((s) => [`${s.from}>${s.to}`, s]),
+    ).values(),
+  ];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
@@ -132,7 +137,14 @@ export const SystemScene = ({ data, theme }: { data: SceneDataOf<'system'>; them
         {data.steps.map((s, i) => {
           const local = (frame - t0 - i * slot) / slot;
           if (local < 0 || local > 0.7) return null;
-          const pt = at(curve(pos.get(s.from)!, pos.get(s.to)!), Math.min(1, local / 0.6));
+          const node = pos.get(s.from)!;
+          const pt =
+            s.from === s.to
+              ? {
+                  x: node.x,
+                  y: node.y - 70 * scale - 30 * Math.sin(Math.min(1, local / 0.6) * Math.PI),
+                }
+              : at(curve(node, pos.get(s.to)!), Math.min(1, local / 0.6));
           const pop = bounce(t0 + i * slot);
           return (
             <g key={i} transform={`translate(${pt.x} ${pt.y - 50}) scale(${1.2 * pop})`}>

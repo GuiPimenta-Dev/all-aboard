@@ -52,6 +52,9 @@ const Enter = ({
   );
 };
 
+// Ícones desenhados para viajar numa chamada (Cena system) são pequenos; sozinhos, crescem.
+const ALONE: Partial<Record<IconName, number>> = { key: 2, coin: 2.6, badge: 1.5, envelope: 1.7 };
+
 /** Uma ilustração da Biblioteca que entra com mola e flutua devagar. */
 const Art = ({
   name,
@@ -75,7 +78,9 @@ const Art = ({
       viewBox="-70 -70 140 140"
       style={{ overflow: 'visible', flex: 'none' }}
     >
-      <g transform={`translate(0 ${Math.sin(frame / 12 + delay) * 3}) scale(${k})`}>
+      <g
+        transform={`translate(0 ${Math.sin(frame / 12 + delay) * 3}) scale(${k * (ALONE[name] ?? 1)})`}
+      >
         <Icon name={name} body={body} accent={theme.accent} t={frame} />
       </g>
     </svg>
