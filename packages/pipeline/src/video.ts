@@ -21,7 +21,6 @@ export interface PlanScenesIn {
   language: string;
   catalog: string;
   script: string;
-  snippets: Array<{ id: string; locator: string; text: string }>;
   previous?: string | null;
 }
 export interface PlanScenesOut {
@@ -138,8 +137,6 @@ export const planVideo = async (
     s.claims.map((c) => ({ ...c, section: s.kind })),
   );
   const claimById = new Map(claims.map((c) => [c.id, c]));
-  const citations = await learning.citations(version.id);
-  const code = citations.filter((c) => !c.isPublic && /#L\d+/.test(c.locator)).slice(0, 8);
 
   const previous = await video.videos.latestVideoOfChapter(chapterId);
   const previousText =
@@ -160,11 +157,6 @@ export const planVideo = async (
     language: chapter.language,
     catalog: video.library.catalog,
     script: renderScriptForScenes(version.script.sections, version.script.title),
-    snippets: code.map((c) => ({
-      id: c.snippetId ?? c.locator,
-      locator: c.locator,
-      text: c.textAtCitation,
-    })),
     previous: previousText,
   });
   if (!run.ok) {

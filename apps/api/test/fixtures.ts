@@ -320,6 +320,24 @@ export class FakeLlm implements LlmPort {
               narration: 'Um media plan reúne os flights.',
               claimIds: others,
             },
+            {
+              section: 'in_practice',
+              type: 'system',
+              data: {
+                heading: 'Quem fala com quem',
+                nodes: [
+                  { id: 'web', label: 'portal', icon: 'browser', column: 1 },
+                  { id: 'api', label: 'trafficking-api', icon: 'server', column: 2 },
+                  { id: 'db', label: 'planos', icon: 'database', column: 3 },
+                ],
+                steps: [
+                  { from: 'web', to: 'api', label: 'envia o media plan', carry: 'document' },
+                  { from: 'api', to: 'db', label: 'grava os flights' },
+                ],
+              },
+              narration: 'O portal manda o plano para a api, que grava os flights.',
+              claimIds: [],
+            },
             // Dados inválidos (flow com um passo só): vira slide.
             {
               section: 'concept',

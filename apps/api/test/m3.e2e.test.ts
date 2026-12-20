@@ -118,6 +118,7 @@ describe('Roteiro → Cenas (decisões 43, 50 e 75)', () => {
     expect(scenes.map((s) => s.type)).toEqual([
       'title',
       'definition',
+      'system',
       'slide',
       'checkpoint',
       'slide',

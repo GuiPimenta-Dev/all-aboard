@@ -35,7 +35,7 @@ const Enter = ({
   return <div style={{ ...s, ...style }}>{children}</div>;
 };
 
-const Heading = ({ theme, children }: { theme: Theme; children: ReactNode }) => (
+export const Heading = ({ theme, children }: { theme: Theme; children: ReactNode }) => (
   <Enter>
     <h1 style={{ fontSize: 64, fontWeight: 700, margin: 0, color: theme.text, letterSpacing: -1 }}>
       {children}
@@ -408,66 +408,6 @@ export const TimelineScene = ({ data, theme }: { data: SceneDataOf<'timeline'>; 
           ))}
         </div>
       </div>
-    </div>
-  );
-};
-
-export const CodeScene = ({ data, theme }: { data: SceneDataOf<'code'>; theme: Theme }) => {
-  const lines = data.code.split('\n').slice(0, 18);
-  const frame = useCurrentFrame();
-  const hl = new Set(data.highlight);
-  const glow = interpolate(frame, [20, 34], [0, 1], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 44 }}>
-      <Heading theme={theme}>{data.heading}</Heading>
-      <Enter delay={6}>
-        <Card theme={theme} style={{ padding: 0, overflow: 'hidden' }}>
-          <div
-            style={{
-              padding: '16px 32px',
-              fontSize: 24,
-              color: theme.muted,
-              borderBottom: `1px solid ${theme.muted}22`,
-              fontFamily: theme.monoFamily,
-            }}
-          >
-            {data.file}
-          </div>
-          <div
-            style={{
-              padding: '20px 0',
-              fontFamily: theme.monoFamily,
-              fontSize: lines.length > 12 ? 26 : 32,
-              lineHeight: 1.5,
-            }}
-          >
-            {lines.map((l, i) => {
-              const on = hl.has(i + 1);
-              return (
-                <div
-                  key={i}
-                  style={{
-                    display: 'flex',
-                    background: on ? `rgba(255,255,255,${0.07 * glow})` : 'transparent',
-                    borderLeft: `6px solid ${on ? theme.accent : 'transparent'}`,
-                    opacity: hl.size && !on ? 1 - 0.45 * glow : 1,
-                  }}
-                >
-                  <span
-                    style={{ width: 80, textAlign: 'right', paddingRight: 28, color: theme.muted }}
-                  >
-                    {i + 1}
-                  </span>
-                  <span style={{ whiteSpace: 'pre' }}>{l}</span>
-                </div>
-              );
-            })}
-          </div>
-        </Card>
-      </Enter>
     </div>
   );
 };

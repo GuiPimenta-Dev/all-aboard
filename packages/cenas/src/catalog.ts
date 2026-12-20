@@ -9,7 +9,8 @@ const DESCRIPTIONS: Record<SceneType, string> = {
   flow: 'De 2 a 6 passos ligados por setas, montando-se em sequência. Para processos e fluxos de dados.',
   table: 'Tabela de 2 a 4 colunas e até 6 linhas. Para comparar atributos, estados ou campos.',
   timeline: 'Linha do tempo com 2 a 6 eventos. Para ciclos de vida e ordem de acontecimentos.',
-  code: 'Trecho de código real (até 18 linhas, copiado de um Trecho citado) com linhas destacadas. Para mostrar onde o Conceito aparece no código.',
+  system:
+    'Mapa da arquitetura: de 2 a 7 nós (serviço, banco, provedor, pessoa...) em até 3 colunas, cada um com uma ilustração, e de 1 a 6 passos de uma chamada animada entre eles (quem fala com quem, quem autentica em quem, o que viaja). Só nomes de serviços, nunca código, arquivo ou função.',
   comparison:
     'Dois lados lado a lado (ex.: certo × errado, A × B). Para erros comuns e conflitos entre Fontes.',
   checkpoint:

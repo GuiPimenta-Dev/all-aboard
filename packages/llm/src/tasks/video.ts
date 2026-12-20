@@ -7,7 +7,6 @@ export const PlanScenesInput = z.object({
   language: z.string(),
   catalog: z.string(),
   script: z.string(),
-  snippets: z.array(z.object({ id: z.string(), locator: z.string(), text: z.string() })),
   /** Cenas da versão anterior, para manter iguais as que não mudaram (e reaproveitar o render). */
   previous: z.string().nullable().default(null),
 });
@@ -49,9 +48,6 @@ export const planScenesTask: LlmTask<
       language: i.language,
       catalog: i.catalog,
       script: i.script,
-      snippets:
-        i.snippets.map((s) => `<trecho local="${s.locator}">\n${s.text}\n</trecho>`).join('\n\n') ||
-        '(nenhum)',
       previous: i.previous
         ? `\nCenas da versão anterior deste Capítulo. Quando uma Cena narra afirmações que não mudaram, repita-a exatamente igual (tipo, dados e narração), para o render ser reaproveitado:\n${i.previous}\n`
         : '',

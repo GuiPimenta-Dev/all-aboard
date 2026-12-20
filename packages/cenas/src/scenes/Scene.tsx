@@ -2,7 +2,6 @@ import { Audio } from 'remotion';
 import type { SceneCompositionProps } from '../schemas.js';
 import {
   CheckpointScene,
-  CodeScene,
   ComparisonScene,
   DefinitionScene,
   FlowScene,
@@ -12,6 +11,7 @@ import {
   TimelineScene,
   TitleScene,
 } from './components.js';
+import { SystemScene } from './system.js';
 
 /** Uma Cena: o componente do tipo, dentro da moldura com a Identidade visual, e a narração. */
 export const Scene = ({ scene, theme, audioSrc, section }: SceneCompositionProps) => {
@@ -29,8 +29,8 @@ export const Scene = ({ scene, theme, audioSrc, section }: SceneCompositionProps
         return <TableScene data={scene.data} theme={theme} />;
       case 'timeline':
         return <TimelineScene data={scene.data} theme={theme} />;
-      case 'code':
-        return <CodeScene data={scene.data} theme={theme} />;
+      case 'system':
+        return <SystemScene data={scene.data} theme={theme} />;
       case 'comparison':
         return <ComparisonScene data={scene.data} theme={theme} />;
       case 'checkpoint':
