@@ -7,3 +7,4 @@ export * from './usecases/researcher.js';
 export * from './util/text.js';
 export * from './util/codeowners.js';
 export * from './util/files.js';
+export * from './brand.js';

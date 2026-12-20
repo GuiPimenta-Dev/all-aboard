@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import type { IconName, SceneDataOf, Theme } from '../schemas.js';
-import { Icon, mixHex, seriesColors } from './icons.js';
+import { Icon, ink, mixHex, seriesColors } from './icons.js';
 
 // Estilo "motion design leve" (ADR 0021): formas chapadas, molas com balanço, ilustrações da
 // Biblioteca ICONS, tudo pintado com a Identidade visual.
@@ -95,7 +95,7 @@ const Dot = ({ n, color, size = 64 }: { n: number; color: string; size?: number 
       height: size,
       borderRadius: size / 2,
       background: color,
-      color: '#fff',
+      color: ink(color),
       fontSize: size * 0.45,
       fontWeight: 800,
       display: 'flex',
@@ -113,7 +113,7 @@ const Pill = ({ color, children }: { color: string; children: ReactNode }) => (
     style={{
       display: 'inline-block',
       background: color,
-      color: '#fff',
+      color: ink(color),
       borderRadius: 999,
       padding: '10px 28px',
       fontSize: 28,
@@ -455,7 +455,7 @@ export const TableScene = ({ data, theme }: { data: SceneDataOf<'table'>; theme:
             display: 'grid',
             gridTemplateColumns: cols,
             background: theme.primary,
-            color: '#fff',
+            color: ink(theme.primary),
             borderRadius: 22,
             fontSize: 30,
             fontWeight: 800,

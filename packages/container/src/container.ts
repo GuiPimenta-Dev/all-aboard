@@ -41,7 +41,6 @@ import {
   writeScriptTask,
   planScenesTask,
   ElevenLabsNarration,
-  SilentNarration,
 } from '@onboarded/llm';
 import type { RenderPort, StoragePort } from '@onboarded/domain';
 import {
@@ -59,6 +58,8 @@ export interface Container {
   deps: Deps;
   pipeline: PipelineDeps;
   video: VideoDeps | null;
+  /** Por que o vídeo está desligado (null quando está ligado). */
+  videoOff: string | null;
   storage: StoragePort;
   repo: GraphRepository;
   learning: LearningRepository;
@@ -171,12 +172,17 @@ export const createContainer = async (
   };
 
   const brandFile = join(env.DATA_DIR, 'brand.json');
-  const video: VideoDeps | null = config.media.video
+  // Vídeo sempre narrado com ElevenLabs: sem a chave, não há vídeo (nem mudo).
+  const videoOff = !config.media.video
+    ? 'vídeo desligado no onboarded.yaml (media.video: false)'
+    : !env.ELEVENLABS_API_KEY
+      ? 'vídeo desligado: falta ELEVENLABS_API_KEY no .env (os vídeos são sempre narrados com ElevenLabs)'
+      : null;
+  if (videoOff && config.media.video) logger.warn(videoOff);
+  const video: VideoDeps | null = !videoOff
     ? {
         videos: new DrizzleVideoRepository(db),
-        narration: env.ELEVENLABS_API_KEY
-          ? new ElevenLabsNarration(env.ELEVENLABS_API_KEY, env.ELEVENLABS_MODEL)
-          : new SilentNarration(),
+        narration: new ElevenLabsNarration(env.ELEVENLABS_API_KEY!, env.ELEVENLABS_MODEL),
         render,
         storage,
         planScenes: planScenesTask,
@@ -201,7 +207,19 @@ export const createContainer = async (
     : null;
   if (video) pipeline.video = { deps: video, inline: opts.videoInline ?? false };
 
-  return { env, config, deps, pipeline, video, storage, repo, learning, embeddings, close };
+  return {
+    env,
+    config,
+    deps,
+    pipeline,
+    video,
+    videoOff,
+    storage,
+    repo,
+    learning,
+    embeddings,
+    close,
+  };
 };
 
 /** Grava no banco as Fontes declaradas no onboarded.yaml (ADR 0007: só entra o que você escolhe). */

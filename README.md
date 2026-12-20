@@ -81,7 +81,7 @@ pnpm dev:render                # worker de render (o worker principal enfileira 
 
 - **Cenas** (ADR 0010): a LLM escolhe o tipo e preenche os dados; o Zod valida. Nada de código na tela (ADR 0021): a Cena `system` mostra quem fala com quem, com ilustrações da Biblioteca fechada `ICONS` pintadas nas cores da marca. Cena inválida vira slide simples, e afirmação do Roteiro que ficou de fora ganha um slide no fim.
 - **Reaproveitamento** (decisão 47): cada Cena tem um hash (tipo + dados + narração + voz + tema). Ao refazer um Capítulo, só as Cenas que mudaram são narradas e renderizadas de novo.
-- **Voz**: `brand.voices` no `onboarded.yaml` escolhe a voz por idioma. Sem `ELEVENLABS_API_KEY` o vídeo sai sem voz, com a duração estimada pelo texto.
+- **Voz**: `brand.voices` no `onboarded.yaml` escolhe a voz por idioma. Os vídeos são sempre narrados com ElevenLabs: sem `ELEVENLABS_API_KEY` no `.env`, o vídeo fica desligado (o texto dos Capítulos continua funcionando).
 - **Arquivos**: em `DATA_DIR/media`, servidos pela api em `/media` (com Range, para o player). Com `media.storage: s3` vão para S3/MinIO (`--profile s3` no Compose).
 - **Chrome e ffmpeg** são necessários para renderizar. Se a Remotion não conseguir baixar o Chrome dela, aponte `CHROME_EXECUTABLE` para um Chrome/Chromium instalado.
 

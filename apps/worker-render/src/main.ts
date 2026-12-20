@@ -14,7 +14,7 @@ import { produceVideo, refreshTrailStatus } from '@onboarded/pipeline';
 const c = await createContainer({ name: 'worker-render' });
 const log = c.deps.logger;
 if (!c.video) {
-  log.warn('vídeo desligado no onboarded.yaml (media.video: false); nada a fazer');
+  log.warn(`${c.videoOff}; nada a fazer`);
 }
 
 const worker = new Worker(

@@ -297,3 +297,9 @@ export const seriesColors = (theme: Theme, n: number): string[] =>
     const c = mixHex(theme.primary, theme.accent, i / n);
     return i % 2 ? mixHex(c, '#ffffff', 0.15) : c;
   });
+
+/** Cor de texto legível sobre `bg`: escura em fundos claros, branca nos escuros. */
+export const ink = (bg: string) => {
+  const [r, g, b] = hex(bg);
+  return 0.299 * r + 0.587 * g + 0.114 * b > 160 ? '#16161a' : '#ffffff';
+};

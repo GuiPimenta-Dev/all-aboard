@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseSceneData, Theme } from '../src/schemas.js';
-import { seriesColors } from '../src/scenes/icons.js';
+import { ink, seriesColors } from '../src/scenes/icons.js';
 
 const system = (steps: Array<{ from: string; to: string; label: string }>) => ({
   heading: 'Quem fala com quem',
@@ -42,5 +42,12 @@ describe('seriesColors', () => {
   it('sai da primária em direção à de destaque, sem chegar nela', () => {
     const theme = Theme.parse({ organization: 'x', primary: '#000000', accent: '#ffffff' });
     expect(seriesColors(theme, 4)).toEqual(['#000000', '#5d5d5d', '#808080', '#c9c9c9']);
+  });
+});
+
+describe('ink', () => {
+  it('texto escuro em cor clara, branco em cor escura', () => {
+    expect(ink('#dfbbfe')).toBe('#16161a');
+    expect(ink('#2d2d2d')).toBe('#ffffff');
   });
 });

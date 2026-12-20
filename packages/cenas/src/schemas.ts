@@ -39,7 +39,7 @@ const Side = z.object({
  * Versão do visual da Biblioteca. Entra no hash das Cenas: suba quando o desenho mudar, para um
  * Capítulo refeito não misturar Cenas de estilos diferentes (decisão 47).
  */
-export const SCENES_VERSION = '2';
+export const SCENES_VERSION = '3';
 
 export const SceneData = {
   title: z.object({
