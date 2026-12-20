@@ -2,6 +2,9 @@
  * Ponta a ponta do M2: Pedido → Trilha → Roteiro → Revisores, Trilha de boas-vindas,
  * reaproveitamento, lacunas, frescor e "ainda confuso", com Postgres real e LLM falsa.
  */
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   embedPendingSnippets,
@@ -317,6 +320,29 @@ describe('API e MCP do M2', () => {
       },
     });
     expect(JSON.parse(mcpAsk.json().result.content[0].text).claims).toHaveLength(1);
+    await app.close();
+  });
+});
+
+describe('web app servido pela API (decisão 63)', () => {
+  it('serve a página e os assets e aceita as rotas com /api na frente', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'onboarded-web-'));
+    mkdirSync(join(dir, 'assets'));
+    writeFileSync(join(dir, 'index.html'), '<!doctype html><title>Onboarded</title>');
+    writeFileSync(join(dir, 'assets', 'app.js'), 'console.log(1)');
+    const learning = new LearningApi(p, { plan: async () => {}, generate: async () => {} });
+    const app = await buildServer(
+      new GraphQueries(world.repo, p.embeddings),
+      {},
+      { logger: false, learning, webDir: dir },
+    );
+    const page = await app.inject('/');
+    expect(page.headers['content-type']).toContain('text/html');
+    expect(page.body).toContain('Onboarded');
+    const js = await app.inject('/assets/app.js');
+    expect(js.headers['content-type']).toContain('javascript');
+    expect((await app.inject('/assets/../index.html')).statusCode).toBe(404);
+    expect((await app.inject('/api/trails')).statusCode).toBe(200);
     await app.close();
   });
 });
