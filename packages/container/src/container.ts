@@ -21,7 +21,7 @@ import {
   DrizzleVideoRepository,
   runMigrations,
 } from '@onboarded/grafo';
-import { sceneCatalog, validateScene } from '@onboarded/cenas';
+import { SCENES_VERSION, sceneCatalog, validateScene } from '@onboarded/cenas';
 import type { PipelineDeps, VideoDeps } from '@onboarded/pipeline';
 import { LocalStorage, S3Storage } from './storage.js';
 import {
@@ -180,7 +180,7 @@ export const createContainer = async (
         render,
         storage,
         planScenes: planScenesTask,
-        library: { catalog: sceneCatalog(), validate: validateScene },
+        library: { catalog: sceneCatalog(), validate: validateScene, version: SCENES_VERSION },
         workDir,
         brand: async (language) => {
           // onboarded.yaml vence o que foi lido do site (brand.json), que vence o padrão.

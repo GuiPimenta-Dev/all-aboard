@@ -29,22 +29,40 @@ export const ICONS = [
 export type IconName = (typeof ICONS)[number];
 const Icon = z.enum(ICONS);
 
+const Side = z.object({
+  title: short(40),
+  points: z.array(short(100)).min(1).max(4),
+  icon: Icon.optional(),
+});
+
+/**
+ * Versão do visual da Biblioteca. Entra no hash das Cenas: suba quando o desenho mudar, para um
+ * Capítulo refeito não misturar Cenas de estilos diferentes (decisão 47).
+ */
+export const SCENES_VERSION = '2';
+
 export const SceneData = {
   title: z.object({
     kicker: short(60).optional(),
     title: short(80),
     subtitle: short(140).optional(),
+    icons: z.array(Icon).max(3).default([]).describe('até 3 ilustrações do assunto'),
   }),
   definition: z.object({
     term: short(60),
     aliases: z.array(short(40)).max(5).default([]),
     definition: short(260),
+    icon: Icon.optional(),
   }),
-  slide: z.object({ heading: short(80), points: z.array(short(120)).min(1).max(5) }),
+  slide: z.object({
+    heading: short(80),
+    points: z.array(short(120)).min(1).max(5),
+    icon: Icon.optional(),
+  }),
   flow: z.object({
     heading: short(80),
     steps: z
-      .array(z.object({ label: short(40), detail: short(90).optional() }))
+      .array(z.object({ label: short(40), detail: short(90).optional(), icon: Icon.optional() }))
       .min(2)
       .max(6),
   }),
@@ -120,8 +138,8 @@ export const SceneData = {
     }),
   comparison: z.object({
     heading: short(80),
-    left: z.object({ title: short(40), points: z.array(short(100)).min(1).max(4) }),
-    right: z.object({ title: short(40), points: z.array(short(100)).min(1).max(4) }),
+    left: Side,
+    right: Side,
   }),
   checkpoint: z.object({ question: short(120), hint: short(140).optional() }),
 } as const;

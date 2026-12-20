@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SceneData, type SceneType } from './schemas.js';
+import { ICONS, SceneData, type SceneType } from './schemas.js';
 
 const DESCRIPTIONS: Record<SceneType, string> = {
   title:
@@ -18,7 +18,10 @@ const DESCRIPTIONS: Record<SceneType, string> = {
 };
 
 /** Catálogo da Biblioteca de cenas para o prompt: descrição e esquema JSON de cada tipo. */
+const ICON_NOTE = `Ilustrações (campos icon/icons/carry), só destes nomes: ${ICONS.join(', ')}. Use quando ajudarem a entender; são opcionais.\n`;
+
 export const sceneCatalog = (): string =>
+  ICON_NOTE +
   (Object.keys(SceneData) as SceneType[])
     .map(
       (t) =>

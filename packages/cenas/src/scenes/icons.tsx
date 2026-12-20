@@ -276,7 +276,7 @@ const hex = (c: string) => {
   const n = m ? parseInt(m[1]!, 16) : 0x888888;
   return [n >> 16, (n >> 8) & 255, n & 255] as const;
 };
-const mixHex = (a: string, b: string, t: number) => {
+export const mixHex = (a: string, b: string, t: number) => {
   const [x, y] = [hex(a), hex(b)];
   return `#${x
     .map((v, i) =>
@@ -288,8 +288,9 @@ const mixHex = (a: string, b: string, t: number) => {
 };
 
 /**
- * Cores de série (ADR 0021): misturas da primária com a de destaque, sem chegar nela (os detalhes dos ícones usam a de destaque). Uma marca monocromática
- * (primária = destaque) dá tons da mesma cor, alternando um pouco mais claro e mais escuro.
+ * Cores de série (ADR 0021): misturas da primária com a de destaque, sem chegar nela (os detalhes
+ * dos ícones usam a de destaque). Uma marca monocromática (primária = destaque) dá tons da mesma
+ * cor, alternando um pouco mais claro e mais escuro.
  */
 export const seriesColors = (theme: Theme, n: number): string[] =>
   Array.from({ length: n }, (_, i) => {

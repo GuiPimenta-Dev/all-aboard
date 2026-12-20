@@ -43,6 +43,8 @@ export interface VideoDeps {
   planScenes: LlmTask<PlanScenesIn, PlanScenesOut, any>;
   library: {
     catalog: string;
+    /** Versão do visual das Cenas: entra no hash, para não misturar estilos num vídeo. */
+    version: string;
     /** Valida os dados de uma Cena contra o esquema do tipo (decisão 75). */
     validate(
       type: string,
@@ -62,9 +64,11 @@ const sceneHash = (
   theme: unknown,
   voiceId: string,
   language: string,
+  style: string,
 ) =>
   sha256(
     JSON.stringify({
+      v: style,
       t: s.type,
       d: s.data,
       n: s.narration,
@@ -216,7 +220,8 @@ export const planVideo = async (
       durationMs: null,
     });
   }
-  for (const s of scenes) s.hash = sceneHash(s, theme, voiceId, chapter.language);
+  for (const s of scenes)
+    s.hash = sceneHash(s, theme, voiceId, chapter.language, video.library.version);
 
   await video.videos.updateVideo(record.id, {
     scenes,

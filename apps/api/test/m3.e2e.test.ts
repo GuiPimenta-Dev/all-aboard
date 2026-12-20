@@ -17,7 +17,7 @@ import {
 } from '@onboarded/fontes';
 import { DrizzleVideoRepository } from '@onboarded/grafo';
 import { planScenesTask } from '@onboarded/llm';
-import { sceneCatalog, validateScene } from '@onboarded/cenas';
+import { SCENES_VERSION, sceneCatalog, validateScene } from '@onboarded/cenas';
 import { RemotionRender } from '@onboarded/cenas/render';
 import { LocalStorage } from '@onboarded/container/storage';
 import {
@@ -88,7 +88,7 @@ beforeAll(async () => {
     }),
     storage: new LocalStorage(join(work, 'media'), 'http://127.0.0.1:3000'),
     planScenes: planScenesTask,
-    library: { catalog: sceneCatalog(), validate: validateScene },
+    library: { catalog: sceneCatalog(), validate: validateScene, version: SCENES_VERSION },
     brand: async () => ({
       theme: { organization: 'Acme', primary: '#FF3366' },
       voiceId: 'voz-teste',
