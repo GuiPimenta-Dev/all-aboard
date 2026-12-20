@@ -1,11 +1,15 @@
+import { resolve } from 'node:path';
 import { z } from 'zod';
+
+// O pnpm roda cada script na pasta do pacote; INIT_CWD é de onde você chamou. Caminhos relativos partem dali.
+const fromCaller = (p: string) => resolve(process.env.INIT_CWD ?? process.cwd(), p);
 
 const EnvSchema = z.object({
   DATABASE_URL: z.string().default('postgres://onboarded:onboarded@localhost:5432/onboarded'),
   REDIS_URL: z.string().default('redis://localhost:6379'),
   API_PORT: z.coerce.number().default(3000),
-  ONBOARDED_CONFIG: z.string().default('./onboarded.yaml'),
-  DATA_DIR: z.string().default('./.data'),
+  ONBOARDED_CONFIG: z.string().default('./onboarded.yaml').transform(fromCaller),
+  DATA_DIR: z.string().default('./.data').transform(fromCaller),
   LOG_LEVEL: z.string().default('info'),
 
   GITHUB_TOKEN: z.string().optional(),

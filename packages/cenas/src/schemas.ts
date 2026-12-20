@@ -6,22 +6,63 @@ import { z } from 'zod';
  */
 const short = (max: number) => z.string().min(1).max(max);
 
+/** Biblioteca fechada de ilustrações (ADR 0021); os desenhos estão em scenes/icons.tsx. */
+export const ICONS = [
+  'server',
+  'database',
+  'vault',
+  'cloud',
+  'user',
+  'browser',
+  'phone',
+  'document',
+  'queue',
+  'chart',
+  'gear',
+  'lock',
+  'key',
+  'badge',
+  'envelope',
+  'bubble',
+  'coin',
+] as const;
+export type IconName = (typeof ICONS)[number];
+const Icon = z.enum(ICONS);
+
+const Side = z.object({
+  title: short(40),
+  points: z.array(short(100)).min(1).max(4),
+  icon: Icon.optional(),
+});
+
+/**
+ * Versão do visual da Biblioteca. Entra no hash das Cenas: suba quando o desenho mudar, para um
+ * Capítulo refeito não misturar Cenas de estilos diferentes (decisão 47).
+ */
+export const SCENES_VERSION = '3';
+
 export const SceneData = {
   title: z.object({
     kicker: short(60).optional(),
     title: short(80),
     subtitle: short(140).optional(),
+    icons: z.array(Icon).max(3).default([]).describe('até 3 ilustrações do assunto'),
   }),
   definition: z.object({
     term: short(60),
     aliases: z.array(short(40)).max(5).default([]),
     definition: short(260),
+    icon: Icon.optional(),
   }),
-  slide: z.object({ heading: short(80), points: z.array(short(120)).min(1).max(5) }),
+  slide: z.object({
+    heading: short(80),
+    points: z.array(short(120)).min(1).max(5),
+    icon: Icon.optional(),
+  }),
   flow: z.object({
     heading: short(80),
     steps: z
-      .array(z.object({ label: short(40), detail: short(90).optional() }))
+      .array(z.object({ label: short(40), detail: short(90).optional(), icon: Icon.optional() }))
       .min(2)
       .max(6),
   }),
@@ -40,17 +81,59 @@ export const SceneData = {
       .min(2)
       .max(6),
   }),
-  code: z.object({
-    heading: short(80),
-    file: short(120),
-    language: short(20).default('ts'),
-    code: z.string().min(1).max(1600),
-    highlight: z.array(z.number().int().positive()).max(10).default([]),
-  }),
+  system: z
+    .object({
+      heading: short(80),
+      nodes: z
+        .array(
+          z.object({
+            id: short(30),
+            label: short(30),
+            icon: Icon,
+            note: short(40).optional(),
+            column: z
+              .number()
+              .int()
+              .min(1)
+              .max(3)
+              .describe('1 = quem chama (à esquerda), 3 = o que é chamado por último (à direita)'),
+          }),
+        )
+        .min(2)
+        .max(7),
+      steps: z
+        .array(
+          z.object({
+            from: short(30),
+            to: short(30).describe('igual a from: ação interna do nó (ex.: confere a cota)'),
+            label: short(90),
+            carry: Icon.optional().describe('o que viaja nesta chamada (padrão: envelope)'),
+          }),
+        )
+        .min(1)
+        .max(6),
+    })
+    .superRefine((d, ctx) => {
+      const ids = new Set(d.nodes.map((n) => n.id));
+      if (ids.size !== d.nodes.length)
+        ctx.addIssue({ code: 'custom', message: 'ids de nó repetidos' });
+      for (const c of [1, 2, 3])
+        if (d.nodes.filter((n) => n.column === c).length > 4)
+          ctx.addIssue({ code: 'custom', message: `mais de 4 nós na coluna ${c}` });
+      d.steps.forEach((st, i) => {
+        for (const end of ['from', 'to'] as const)
+          if (!ids.has(st[end]))
+            ctx.addIssue({
+              code: 'custom',
+              path: ['steps', i, end],
+              message: `nó desconhecido: ${st[end]}`,
+            });
+      });
+    }),
   comparison: z.object({
     heading: short(80),
-    left: z.object({ title: short(40), points: z.array(short(100)).min(1).max(4) }),
-    right: z.object({ title: short(40), points: z.array(short(100)).min(1).max(4) }),
+    left: Side,
+    right: Side,
   }),
   checkpoint: z.object({ question: short(120), hint: short(140).optional() }),
 } as const;
@@ -87,7 +170,6 @@ export const Theme = z.object({
   text: z.string().default('#F4F5F7'),
   muted: z.string().default('#9AA0AE'),
   fontFamily: z.string().default('Inter, "Helvetica Neue", Arial, sans-serif'),
-  monoFamily: z.string().default('"JetBrains Mono", "Fira Code", Menlo, monospace'),
   logoUrl: z.string().nullable().default(null),
 });
 export type Theme = z.infer<typeof Theme>;

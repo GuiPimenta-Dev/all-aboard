@@ -61,17 +61,3 @@ export class ElevenLabsNarration implements NarrationPort {
     return { audio, durationMs: await probeMs(audio) };
   }
 }
-
-/**
- * Sem chave da ElevenLabs: vídeo sem voz, com a duração de cada Cena estimada pelo tempo de
- * leitura (~150 palavras por minuto). Serve para ver o vídeo antes de gastar com narração.
- */
-export class SilentNarration implements NarrationPort {
-  async synthesize(input: { text: string }): Promise<{ audio: Buffer; durationMs: number }> {
-    const words = input.text.split(/\s+/).filter(Boolean).length;
-    return {
-      audio: Buffer.alloc(0),
-      durationMs: Math.max(2500, Math.round((words / 150) * 60_000)),
-    };
-  }
-}

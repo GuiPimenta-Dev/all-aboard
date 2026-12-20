@@ -29,12 +29,14 @@ corepack enable                         # traz o pnpm na versão do package.json
 pnpm install
 cp .env.example .env                    # tokens das Fontes que você usar
 cp onboarded.example.yaml onboarded.yaml  # Organização e Fontes
-docker compose -f deploy/docker-compose.yml up -d postgres redis
+docker compose --env-file .env -f deploy/docker-compose.yml up -d postgres redis
 
 pnpm cli scan --research   # varre as Fontes, extrai Conceitos, roda o Pesquisador
 pnpm cli stats
 pnpm cli search "media plan"
 ```
+
+Se 5432 ou 6379 já estiverem ocupadas na sua máquina, defina `POSTGRES_PORT`/`REDIS_PORT` no `.env` e ajuste `DATABASE_URL`/`REDIS_URL`. Para `pnpm test`, crie o banco `onboarded_test` e exporte o `.env` antes (`set -a; . ./.env; set +a`), porque o turbo não lê o arquivo.
 
 `pnpm cli scan --no-concepts` faz só a ingestão e os vetores, sem chamar a LLM: bom para conferir as Fontes antes de gastar a assinatura.
 
@@ -68,7 +70,7 @@ Como um Capítulo nasce:
 
 ## Vídeo (M3)
 
-Cada Capítulo pronto vira um vídeo (~5 min) feito de Cenas da Biblioteca (`packages/cenas`: título, definição, slide, fluxo, tabela, linha do tempo, código, comparação, checkpoint), renderizadas com Remotion (ADR 0020) e narradas com ElevenLabs.
+Cada Capítulo pronto vira um vídeo (~5 min) feito de Cenas da Biblioteca (`packages/cenas`: título, definição, slide, fluxo, tabela, linha do tempo, sistema, comparação, checkpoint), renderizadas com Remotion (ADR 0020) e narradas com ElevenLabs.
 
 ```bash
 pnpm cli brand                 # lê o site da empresa e salva cores/fonte/logo em DATA_DIR/brand.json (+ prévia)
@@ -77,9 +79,9 @@ pnpm cli cost                  # custo por Capítulo: caracteres narrados, LLM e
 pnpm dev:render                # worker de render (o worker principal enfileira após cada Capítulo)
 ```
 
-- **Cenas** (ADR 0010): a LLM escolhe o tipo e preenche os dados; o Zod valida. Cena inválida vira slide simples, e afirmação do Roteiro que ficou de fora ganha um slide no fim.
+- **Cenas** (ADR 0010): a LLM escolhe o tipo e preenche os dados; o Zod valida. Nada de código na tela (ADR 0021): a Cena `system` mostra quem fala com quem, com ilustrações da Biblioteca fechada `ICONS` pintadas nas cores da marca. Cena inválida vira slide simples, e afirmação do Roteiro que ficou de fora ganha um slide no fim.
 - **Reaproveitamento** (decisão 47): cada Cena tem um hash (tipo + dados + narração + voz + tema). Ao refazer um Capítulo, só as Cenas que mudaram são narradas e renderizadas de novo.
-- **Voz**: `brand.voices` no `onboarded.yaml` escolhe a voz por idioma. Sem `ELEVENLABS_API_KEY` o vídeo sai sem voz, com a duração estimada pelo texto.
+- **Voz**: `brand.voices` no `onboarded.yaml` escolhe a voz por idioma. Os vídeos são sempre narrados com ElevenLabs: sem `ELEVENLABS_API_KEY` no `.env`, o vídeo fica desligado (o texto dos Capítulos continua funcionando).
 - **Arquivos**: em `DATA_DIR/media`, servidos pela api em `/media` (com Range, para o player). Com `media.storage: s3` vão para S3/MinIO (`--profile s3` no Compose).
 - **Chrome e ffmpeg** são necessários para renderizar. Se a Remotion não conseguir baixar o Chrome dela, aponte `CHROME_EXECUTABLE` para um Chrome/Chromium instalado.
 

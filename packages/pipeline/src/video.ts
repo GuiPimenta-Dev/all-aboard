@@ -21,7 +21,6 @@ export interface PlanScenesIn {
   language: string;
   catalog: string;
   script: string;
-  snippets: Array<{ id: string; locator: string; text: string }>;
   previous?: string | null;
 }
 export interface PlanScenesOut {
@@ -44,6 +43,8 @@ export interface VideoDeps {
   planScenes: LlmTask<PlanScenesIn, PlanScenesOut, any>;
   library: {
     catalog: string;
+    /** Versão do visual das Cenas: entra no hash, para não misturar estilos num vídeo. */
+    version: string;
     /** Valida os dados de uma Cena contra o esquema do tipo (decisão 75). */
     validate(
       type: string,
@@ -63,9 +64,11 @@ const sceneHash = (
   theme: unknown,
   voiceId: string,
   language: string,
+  style: string,
 ) =>
   sha256(
     JSON.stringify({
+      v: style,
       t: s.type,
       d: s.data,
       n: s.narration,
@@ -138,8 +141,6 @@ export const planVideo = async (
     s.claims.map((c) => ({ ...c, section: s.kind })),
   );
   const claimById = new Map(claims.map((c) => [c.id, c]));
-  const citations = await learning.citations(version.id);
-  const code = citations.filter((c) => !c.isPublic && /#L\d+/.test(c.locator)).slice(0, 8);
 
   const previous = await video.videos.latestVideoOfChapter(chapterId);
   const previousText =
@@ -160,11 +161,6 @@ export const planVideo = async (
     language: chapter.language,
     catalog: video.library.catalog,
     script: renderScriptForScenes(version.script.sections, version.script.title),
-    snippets: code.map((c) => ({
-      id: c.snippetId ?? c.locator,
-      locator: c.locator,
-      text: c.textAtCitation,
-    })),
     previous: previousText,
   });
   if (!run.ok) {
@@ -224,7 +220,8 @@ export const planVideo = async (
       durationMs: null,
     });
   }
-  for (const s of scenes) s.hash = sceneHash(s, theme, voiceId, chapter.language);
+  for (const s of scenes)
+    s.hash = sceneHash(s, theme, voiceId, chapter.language, video.library.version);
 
   await video.videos.updateVideo(record.id, {
     scenes,

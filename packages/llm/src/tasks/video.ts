@@ -7,7 +7,6 @@ export const PlanScenesInput = z.object({
   language: z.string(),
   catalog: z.string(),
   script: z.string(),
-  snippets: z.array(z.object({ id: z.string(), locator: z.string(), text: z.string() })),
   /** Cenas da versão anterior, para manter iguais as que não mudaram (e reaproveitar o render). */
   previous: z.string().nullable().default(null),
 });
@@ -49,9 +48,6 @@ export const planScenesTask: LlmTask<
       language: i.language,
       catalog: i.catalog,
       script: i.script,
-      snippets:
-        i.snippets.map((s) => `<trecho local="${s.locator}">\n${s.text}\n</trecho>`).join('\n\n') ||
-        '(nenhum)',
       previous: i.previous
         ? `\nCenas da versão anterior deste Capítulo. Quando uma Cena narra afirmações que não mudaram, repita-a exatamente igual (tipo, dados e narração), para o render ser reaproveitado:\n${i.previous}\n`
         : '',
@@ -60,7 +56,19 @@ export const planScenesTask: LlmTask<
 
 // ------------------------------------------------------------ extract-brand (decisão 36)
 
-export const ExtractBrandInput = z.object({ organization: z.string(), website: z.string() });
+/** Sinais lidos do site sem LLM (readBrandSignals, em @onboarded/fontes). */
+export const ExtractBrandInput = z.object({
+  organization: z.string(),
+  website: z.string(),
+  signals: z.object({
+    themeColor: z.string().nullable(),
+    colors: z.array(z.tuple([z.string(), z.number()])),
+    variables: z.array(z.tuple([z.string(), z.string()])),
+    fonts: z.array(z.tuple([z.string(), z.number()])),
+    logos: z.array(z.object({ url: z.string(), from: z.string() })),
+    logoColors: z.array(z.string()),
+  }),
+});
 export const ExtractBrandOutput = z.object({
   primary: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),
@@ -81,8 +89,17 @@ export const extractBrandTask: LlmTask<
   name: 'extract-brand',
   version: brandPrompt.version,
   tier: 'fast',
-  tools: ['WebFetch'],
   input: ExtractBrandInput,
   output: ExtractBrandOutput,
-  render: (i) => fill(brandPrompt.template, { organization: i.organization, website: i.website }),
+  render: ({ organization, website, signals: g }) =>
+    fill(brandPrompt.template, {
+      organization,
+      website,
+      themeColor: g.themeColor ?? '(nenhuma)',
+      logoColors: g.logoColors.join(', ') || '(nenhuma)',
+      variables: g.variables.map(([n, c]) => `${n}: ${c}`).join('\n') || '(nenhuma)',
+      colors: g.colors.map(([c, n]) => `${c} (${n}x)`).join(', ') || '(nenhuma)',
+      fonts: g.fonts.map(([f, n]) => `${f} (${n}x)`).join(', ') || '(nenhuma)',
+      logos: g.logos.map((l) => `${l.url} (${l.from})`).join('\n') || '(nenhum)',
+    }),
 };

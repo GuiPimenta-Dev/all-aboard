@@ -28,4 +28,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
+      # O e2e do M3 gera áudio e monta o vídeo com ffmpeg; a imagem do runner não traz.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: pnpm test

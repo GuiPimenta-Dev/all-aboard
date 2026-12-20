@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { availableParallelism } from 'node:os';
 import { bundle } from '@remotion/bundler';
 import { renderMedia, selectComposition } from '@remotion/renderer';
 import type { RenderPort } from '@onboarded/domain';
@@ -62,7 +63,10 @@ export class RemotionRender implements RenderPort {
       outputLocation: silent,
       muted: true,
       browserExecutable: this.opts.browserExecutable ?? null,
-      concurrency: this.opts.concurrency ?? null,
+      // A Remotion recusa mais que o número de núcleos (o runner do CI tem 2).
+      concurrency: this.opts.concurrency
+        ? Math.min(this.opts.concurrency, availableParallelism())
+        : null,
       logLevel: 'error',
     });
     await muxAudio(silent, input.audioPath, out);

@@ -17,7 +17,7 @@ import {
 } from '@onboarded/fontes';
 import { DrizzleVideoRepository } from '@onboarded/grafo';
 import { planScenesTask } from '@onboarded/llm';
-import { sceneCatalog, validateScene } from '@onboarded/cenas';
+import { SCENES_VERSION, sceneCatalog, validateScene } from '@onboarded/cenas';
 import { RemotionRender } from '@onboarded/cenas/render';
 import { LocalStorage } from '@onboarded/container/storage';
 import {
@@ -88,7 +88,7 @@ beforeAll(async () => {
     }),
     storage: new LocalStorage(join(work, 'media'), 'http://127.0.0.1:3000'),
     planScenes: planScenesTask,
-    library: { catalog: sceneCatalog(), validate: validateScene },
+    library: { catalog: sceneCatalog(), validate: validateScene, version: SCENES_VERSION },
     brand: async () => ({
       theme: { organization: 'Acme', primary: '#FF3366' },
       voiceId: 'voz-teste',
@@ -118,6 +118,7 @@ describe('Roteiro → Cenas (decisões 43, 50 e 75)', () => {
     expect(scenes.map((s) => s.type)).toEqual([
       'title',
       'definition',
+      'system',
       'slide',
       'checkpoint',
       'slide',
@@ -138,8 +139,7 @@ describe('narração, render e montagem', () => {
   it('produz o vídeo com áudio, Cena por Cena', async () => {
     const v = (await video.videos.latestVideoOfChapter(chapterId))!;
     const r = await produceVideo(world.pipeline, video, v.id);
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
+    if (!r.ok) throw new Error(r.error.message);
     expect(r.value.status).toBe('ready');
     const file = await video.storage.getFile(r.value.videoKey!);
     const streams = execFileSync('ffprobe', [

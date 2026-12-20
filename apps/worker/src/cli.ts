@@ -8,6 +8,7 @@ import {
   extractConcepts,
   linkPrerequisites,
   mergeConcepts,
+  readBrandSignals,
   runResearcher,
 } from '@onboarded/fontes';
 import {
@@ -249,7 +250,7 @@ try {
       break;
     }
     case 'video': {
-      if (!c.video) throw new Error('vídeo desligado no onboarded.yaml (media.video: false)');
+      if (!c.video) throw new Error(c.videoOff!);
       const planned = await planVideo(c.pipeline, c.video, rest[0]!);
       if (!planned.ok) throw new Error(planned.error.message);
       const produced = await produceVideo(c.pipeline, c.video, planned.value.id);
@@ -259,15 +260,17 @@ try {
         `vídeo pronto: ${Math.round((v.durationMs ?? 0) / 1000)}s, ${v.scenes.length} Cenas`,
       );
       console.log(`arquivo: ${await c.storage.getFile(v.videoKey!)}`);
-      if (!c.env.ELEVENLABS_API_KEY) console.log('(sem ELEVENLABS_API_KEY: vídeo sem voz)');
       break;
     }
     case 'brand': {
       if (!c.config.organization.website)
         throw new Error('falta organization.website no onboarded.yaml');
+      const signals = await readBrandSignals(c.config.organization.website);
+      if (!signals.ok) throw new Error(signals.error.message);
       const r = await c.deps.llm.run(extractBrandTask, {
         organization: c.config.organization.name,
         website: c.config.organization.website,
+        signals: signals.value,
       });
       if (!r.ok) throw new Error(r.error.message);
       const file = join(c.env.DATA_DIR, 'brand.json');
@@ -297,11 +300,11 @@ try {
           durationMs: 3000,
         });
         console.log(`prévia: ${preview.path}`);
-      }
+      } else console.log(`(sem prévia: ${c.videoOff})`);
       break;
     }
     case 'cost': {
-      if (!c.video) throw new Error('vídeo desligado');
+      if (!c.video) throw new Error(c.videoOff!);
       const chapters = await c.learning.listChapters({ status: 'ready' });
       print(
         await costReport(
