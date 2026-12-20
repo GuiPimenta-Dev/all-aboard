@@ -346,11 +346,13 @@ export class DrizzleLearningRepository implements LearningRepository {
 
   async addFeedback(input: {
     chapterId: string;
-    kind: 'understood' | 'confused';
+    kind: 'understood' | 'confused' | 'question';
     note: string | null;
   }): Promise<void> {
     await this.db.transaction(async (tx) => {
       await tx.insert(chapterFeedback).values(input);
+      // Dúvida só fica guardada (decisão 42); os contadores são de "entendi" e "não entendi".
+      if (input.kind === 'question') return;
       const col = input.kind === 'confused' ? chapters.confusedCount : chapters.understoodCount;
       await tx
         .update(chapters)

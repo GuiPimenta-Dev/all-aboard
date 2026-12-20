@@ -7,6 +7,7 @@ import { api, type AnswerView, type ChapterView, type SceneView, type TrailView 
 import { CHAPTER_STATUS, go } from './labels.js';
 import { toVtt } from './vtt.js';
 import { dueCheckpoint } from './checkpoint.js';
+import { biggestDrop, sceneNotes } from './usage.js';
 
 /**
  * Capítulo (ADR 0009): o vídeo para entender e a página interativa para consultar, das mesmas Cenas.
@@ -22,6 +23,10 @@ export const ChapterPage = ({ id, trailId }: { id: string; trailId: string | nul
   // Checagem (decisão 39) em que o vídeo parou, e as que já apareceram.
   const [checkpoint, setCheckpoint] = useState<SceneView | null>(null);
   const shown = useRef(new Set<number>());
+  // Uso medido (decisão 42): Cenas alcançadas nesta visita, pausa feita pela página e último tempo.
+  const reached = useRef(new Set<number>());
+  const autoPause = useRef(false);
+  const lastTime = useRef(0);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -52,14 +57,36 @@ export const ChapterPage = ({ id, trailId }: { id: string; trailId: string | nul
     v.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
   const current = video?.scenes.findLast((s) => s.startMs <= now * 1000);
+  const sceneAt = (seconds: number) =>
+    video?.scenes.findLast((s) => s.startMs <= seconds * 1000) ?? video?.scenes[0];
+  const track = (
+    scene: number | undefined,
+    kind: 'reached' | 'pause' | 'rewind' | 'question' | 'unsure',
+  ) => {
+    if (video && scene !== undefined)
+      void api.usage(ch.id, video.id, [{ scene, kind }]).catch(() => undefined);
+  };
+  const pauseByPage = () => {
+    const v = videoRef.current;
+    if (v && !v.paused) {
+      autoPause.current = true;
+      v.pause();
+    }
+  };
   // Pausa no fim de cada checagem, uma vez por visita (decisão 39).
   const onTime = (v: HTMLVideoElement) => {
     setNow(v.currentTime);
+    lastTime.current = v.currentTime;
+    const at = sceneAt(v.currentTime);
+    if (at && !v.paused && !reached.current.has(at.index)) {
+      reached.current.add(at.index);
+      track(at.index, 'reached');
+    }
     const ms = v.currentTime * 1000;
     const due = dueCheckpoint(video?.scenes ?? [], ms, shown.current);
     if (!due) return;
     shown.current.add(due.index);
-    v.pause();
+    pauseByPage();
     setCheckpoint(due);
   };
   // Capítulos pré-requisito que vêm antes deste na Trilha: o atalho do "ainda não".
@@ -100,6 +127,7 @@ export const ChapterPage = ({ id, trailId }: { id: string; trailId: string | nul
             {ch.statusReason ? `: ${ch.statusReason}` : ''}
           </p>
         ) : null}
+        {video?.usage.visits ? <UsageSummary video={video} sections={labels.sections} /> : null}
       </div>
 
       {video?.url ? (
@@ -110,6 +138,17 @@ export const ChapterPage = ({ id, trailId }: { id: string; trailId: string | nul
             controls
             onTimeUpdate={(e) => onTime(e.currentTarget)}
             onPlay={() => setCheckpoint(null)}
+            onPause={(e) => {
+              const v = e.currentTarget;
+              if (autoPause.current || v.ended) autoPause.current = false;
+              else track(sceneAt(v.currentTime)?.index, 'pause');
+            }}
+            onSeeking={(e) => {
+              // No "seeking" o tempo já é o novo e lastTime ainda é o de antes do pulo.
+              const v = e.currentTarget;
+              if (v.currentTime < lastTime.current - 1)
+                track(sceneAt(v.currentTime)?.index, 'rewind');
+            }}
           >
             {/* Legendas desligadas por padrão (decisão 40). */}
             {vttUrl ? (
@@ -123,6 +162,9 @@ export const ChapterPage = ({ id, trailId }: { id: string; trailId: string | nul
                   <span className="muted small">{clock(s.startMs)}</span>{' '}
                   {sceneTitle(s, labels.sections)}
                 </button>
+                {sceneNotes(s.usage) ? (
+                  <div className="muted small">{sceneNotes(s.usage)}</div>
+                ) : null}
               </li>
             ))}
           </ol>
@@ -145,6 +187,7 @@ export const ChapterPage = ({ id, trailId }: { id: string; trailId: string | nul
             setCheckpoint(null);
             seek(first?.startMs ?? checkpoint.startMs);
           }}
+          onUnsure={() => track(checkpoint.index, 'unsure')}
           onAsk={() => {
             setCheckpoint(null);
             setAskOpen(true);
@@ -157,9 +200,10 @@ export const ChapterPage = ({ id, trailId }: { id: string; trailId: string | nul
         section={(checkpoint ?? current)?.section ?? null}
         open={askOpen}
         onOpen={() => {
-          videoRef.current?.pause();
+          pauseByPage();
           setAskOpen(true);
         }}
+        onAsked={() => track((checkpoint ?? current)?.index, 'question')}
         onClose={() => setAskOpen(false)}
       />
       <Feedback chapterId={ch.id} trailId={trailId} />
@@ -309,6 +353,7 @@ const Checkpoint = ({
   trailId,
   onContinue,
   onReview,
+  onUnsure,
   onAsk,
 }: {
   scene: SceneView;
@@ -316,6 +361,7 @@ const Checkpoint = ({
   trailId: string | null;
   onContinue: () => void;
   onReview: () => void;
+  onUnsure: () => void;
   onAsk: () => void;
 }) => {
   const [unsure, setUnsure] = useState(false);
@@ -343,7 +389,13 @@ const Checkpoint = ({
       ) : (
         <div className="row">
           <button onClick={onContinue}>Sim, continuar</button>
-          <button className="ghost" onClick={() => setUnsure(true)}>
+          <button
+            className="ghost"
+            onClick={() => {
+              setUnsure(true);
+              onUnsure();
+            }}
+          >
             Ainda não
           </button>
         </div>
@@ -363,6 +415,7 @@ const Ask = ({
   open,
   onOpen,
   onClose,
+  onAsked,
 }: {
   chapterId: string;
   trailId: string | null;
@@ -370,6 +423,7 @@ const Ask = ({
   open: boolean;
   onOpen: () => void;
   onClose: () => void;
+  onAsked: () => void;
 }) => {
   const [question, setQuestion] = useState('');
   const [busy, setBusy] = useState(false);
@@ -386,6 +440,7 @@ const Ask = ({
   const ask = (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
+    onAsked();
     setAnswer(null);
     setError(null);
     api
@@ -506,6 +561,27 @@ const Feedback = ({ chapterId, trailId }: { chapterId: string; trailId: string |
         </button>
       )}
     </div>
+  );
+};
+
+/** Quantas visitas, quantas chegaram ao fim e onde o Capítulo mais perde gente (decisão 42). */
+const UsageSummary = ({
+  video,
+  sections,
+}: {
+  video: NonNullable<ChapterView['video']>;
+  sections: Record<ScriptSectionKind, string>;
+}) => {
+  const { visits, finished } = video.usage;
+  const drop = biggestDrop(video.scenes);
+  return (
+    <p className="muted small">
+      {visits} {visits === 1 ? 'visita' : 'visitas'} · {Math.round((finished / visits) * 100)}% até
+      o fim
+      {drop
+        ? ` · mais gente para depois de "${sceneTitle(drop.scene, sections)}" (${drop.lost})`
+        : ''}
+    </p>
   );
 };
 

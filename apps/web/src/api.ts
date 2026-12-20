@@ -16,6 +16,7 @@ const call = async <T>(path: string, init?: RequestInit): Promise<T> => {
     } | null;
     throw new Error(body?.error ?? body?.message ?? `${res.status} em ${path}`);
   }
+  if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 };
 
@@ -35,6 +36,15 @@ export const api = {
       body: JSON.stringify({ remove: [chapterId] }),
     }),
   chapter: (id: string) => call<ChapterView>(`/chapters/${id}?seen=true`),
+  usage: (
+    chapterId: string,
+    videoId: string,
+    events: Array<{ scene: number; kind: 'reached' | 'pause' | 'rewind' | 'question' | 'unsure' }>,
+  ) =>
+    call<void>(`/chapters/${chapterId}/usage`, {
+      method: 'POST',
+      body: JSON.stringify({ videoId, events }),
+    }),
   ask: (chapterId: string, question: string, section: string | null) =>
     post<AnswerView>(`/chapters/${chapterId}/questions`, { question, section }),
   feedback: (

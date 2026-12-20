@@ -100,9 +100,10 @@ export interface LearningRepository {
   // Uso
   markSeen(chapterId: string): Promise<void>;
   seenChapterIds(): Promise<string[]>;
+  /** "Entendi", "não entendi" (somam no Capítulo) e Dúvidas do botão perguntar (só guardadas). */
   addFeedback(input: {
     chapterId: string;
-    kind: 'understood' | 'confused';
+    kind: 'understood' | 'confused' | 'question';
     note: string | null;
   }): Promise<void>;
 }

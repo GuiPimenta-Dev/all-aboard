@@ -1,13 +1,15 @@
-import { desc, eq } from 'drizzle-orm';
+import { asc, desc, eq, sql } from 'drizzle-orm';
 import type {
   ChapterVideo,
   SceneAsset,
+  SceneUsage,
+  UsageKind,
   VideoRepository,
   VideoScene,
   VideoStatus,
 } from '@onboarded/domain';
 import type { Db } from './db.js';
-import { chapterVideos, sceneAssets } from './schema.js';
+import { chapterVideos, sceneAssets, sceneUsage } from './schema.js';
 
 type Row = typeof chapterVideos.$inferSelect;
 
@@ -82,6 +84,49 @@ export class DrizzleVideoRepository implements VideoRepository {
     return r
       ? { hash: r.hash, audioKey: r.audioKey, videoKey: r.videoKey, durationMs: r.durationMs }
       : null;
+  }
+
+  async addUsage(
+    videoId: string,
+    events: Array<{ scene: number; kind: UsageKind }>,
+  ): Promise<void> {
+    // Soma por Cena antes de gravar: uma linha por Cena, incremento atômico no banco.
+    const byScene = new Map<number, Record<UsageKind, number>>();
+    for (const e of events) {
+      const row = byScene.get(e.scene) ?? {
+        reached: 0,
+        pause: 0,
+        rewind: 0,
+        question: 0,
+        unsure: 0,
+      };
+      row[e.kind]++;
+      byScene.set(e.scene, row);
+    }
+    for (const [sceneIndex, add] of byScene) {
+      await this.db
+        .insert(sceneUsage)
+        .values({ videoId, sceneIndex, ...add })
+        .onConflictDoUpdate({
+          target: [sceneUsage.videoId, sceneUsage.sceneIndex],
+          set: {
+            reached: sql`${sceneUsage.reached} + ${add.reached}`,
+            pause: sql`${sceneUsage.pause} + ${add.pause}`,
+            rewind: sql`${sceneUsage.rewind} + ${add.rewind}`,
+            question: sql`${sceneUsage.question} + ${add.question}`,
+            unsure: sql`${sceneUsage.unsure} + ${add.unsure}`,
+          },
+        });
+    }
+  }
+
+  async usageOfVideo(videoId: string): Promise<SceneUsage[]> {
+    const rows = await this.db
+      .select()
+      .from(sceneUsage)
+      .where(eq(sceneUsage.videoId, videoId))
+      .orderBy(asc(sceneUsage.sceneIndex));
+    return rows.map(({ videoId: _, ...r }) => r);
   }
 
   async saveSceneAsset(asset: SceneAsset): Promise<void> {

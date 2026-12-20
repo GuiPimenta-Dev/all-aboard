@@ -9,6 +9,7 @@ import {
   type PipelineDeps,
   type VideoDeps,
 } from '@onboarded/pipeline';
+import type { SceneUsage, UsageKind } from '@onboarded/domain';
 
 export interface LearningJobs {
   plan(trailId: string): Promise<void>;
@@ -31,8 +32,16 @@ export class LearningApi {
     if (!v) return null;
     // Tema da Identidade visual: a página interativa desenha as mesmas Cenas do vídeo (decisão 75).
     const { theme } = await this.video.brand(v.language);
+    const usage = new Map(
+      (await this.video.videos.usageOfVideo(v.id)).map((u) => [u.sceneIndex, u]),
+    );
+    const visits = usage.get(0)?.reached ?? 0;
+    const last = usage.get(v.scenes.length - 1)?.reached ?? 0;
     return {
+      id: v.id,
       theme,
+      // Uso medido (decisão 42): somas por Cena, nunca por pessoa.
+      usage: { visits, finished: last },
       status: v.status,
       statusReason: v.statusReason,
       url: v.videoKey ? await this.video.storage.url(v.videoKey) : null,
@@ -49,6 +58,7 @@ export class LearningApi {
           startMs: number;
           durationMs: number | null;
           snippetIds: string[];
+          usage: Omit<SceneUsage, 'sceneIndex'>;
         }>
       >((acc, s) => {
         const prev = acc.at(-1);
@@ -62,6 +72,13 @@ export class LearningApi {
           startMs: prev ? prev.startMs + (prev.durationMs ?? 0) : 0,
           durationMs: s.durationMs,
           snippetIds: s.snippetIds,
+          usage: {
+            reached: usage.get(s.index)?.reached ?? 0,
+            pause: usage.get(s.index)?.pause ?? 0,
+            rewind: usage.get(s.index)?.rewind ?? 0,
+            question: usage.get(s.index)?.question ?? 0,
+            unsure: usage.get(s.index)?.unsure ?? 0,
+          },
         });
         return acc;
       }, []),
@@ -146,7 +163,21 @@ export class LearningApi {
   async ask(chapterId: string, input: { question: string; section?: string | null }) {
     const r = await answerQuestion(this.deps, chapterId, input);
     if (!r.ok) throw new Error(r.error.message);
+    // A Dúvida fica guardada no Capítulo, sem quem perguntou (decisão 42).
+    await this.deps.learning.addFeedback({ chapterId, kind: 'question', note: input.question });
     return r.value;
+  }
+
+  /** Eventos do player somados por Cena (decisão 42). Falso se o vídeo não é deste Capítulo. */
+  async usage(
+    chapterId: string,
+    input: { videoId: string; events: Array<{ scene: number; kind: UsageKind }> },
+  ) {
+    const v = await this.video?.videos.getVideo(input.videoId);
+    if (!v || v.chapterId !== chapterId) return false;
+    const events = input.events.filter((e) => e.scene >= 0 && e.scene < v.scenes.length);
+    await this.video!.videos.addUsage(v.id, events);
+    return true;
   }
 
   async feedback(

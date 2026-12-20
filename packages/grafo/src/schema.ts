@@ -6,6 +6,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   real,
   text,
   timestamp,
@@ -269,6 +270,23 @@ export const chapterVideos = pgTable(
     uniqueIndex('chapter_videos_version_uq').on(t.versionId),
     index('chapter_videos_chapter_idx').on(t.chapterId),
   ],
+);
+
+/** Uso medido por Cena (decisão 42): só somas, sem pessoa. */
+export const sceneUsage = pgTable(
+  'scene_usage',
+  {
+    videoId: uuid('video_id')
+      .notNull()
+      .references(() => chapterVideos.id, { onDelete: 'cascade' }),
+    sceneIndex: integer('scene_index').notNull(),
+    reached: integer('reached').notNull().default(0),
+    pause: integer('pause').notNull().default(0),
+    rewind: integer('rewind').notNull().default(0),
+    question: integer('question').notNull().default(0),
+    unsure: integer('unsure').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.videoId, t.sceneIndex] })],
 );
 
 /** Cena já produzida, pelo hash do que a define: reaproveitada entre versões e Capítulos (decisão 50). */

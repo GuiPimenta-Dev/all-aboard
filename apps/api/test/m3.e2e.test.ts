@@ -2,6 +2,7 @@
  * Ponta a ponta do M3: Roteiro → Cenas → narração → render real com Remotion → montagem,
  * reaproveitamento de Cenas, e o vídeo pela API. Precisa de ffmpeg e de um Chrome/Chromium.
  */
+import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -205,6 +206,26 @@ describe('vídeo pela API', () => {
     expect(part.statusCode).toBe(206);
     expect(part.rawPayload.length).toBe(100);
     expect((await app.inject('/media/../../etc/passwd')).statusCode).toBe(404);
+
+    // Uso medido (decisão 42): somado por Cena, sem pessoa; vídeo de outro Capítulo é recusado.
+    const usage = (videoId: string, events: unknown[]) =>
+      app.inject({
+        method: 'POST',
+        url: `/chapters/${chapterId}/usage`,
+        payload: { videoId, events },
+      });
+    const visit = (last: number) => [
+      ...Array.from({ length: last + 1 }, (_, scene) => ({ scene, kind: 'reached' })),
+      { scene: last, kind: 'pause' },
+    ];
+    expect((await usage(ch.video.id, visit(ch.video.scenes.length - 1))).statusCode).toBe(204);
+    expect((await usage(ch.video.id, visit(0))).statusCode).toBe(204);
+    expect((await usage(ch.video.id, [{ scene: 1, kind: 'rewind' }])).statusCode).toBe(204);
+    expect((await usage(randomUUID(), [{ scene: 0, kind: 'pause' }])).statusCode).toBe(404);
+    const after = (await app.inject(`/chapters/${chapterId}`)).json();
+    expect(after.video.usage).toEqual({ visits: 2, finished: 1 });
+    expect(after.video.scenes[0].usage).toMatchObject({ reached: 2, pause: 1 });
+    expect(after.video.scenes[1].usage).toMatchObject({ reached: 1, rewind: 1 });
     await app.close();
   });
 });
