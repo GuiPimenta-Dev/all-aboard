@@ -1,4 +1,10 @@
-import type { Chapter, ChapterCitation, ChapterVersion } from '@onboarded/domain';
+import {
+  chapterLabels,
+  type Chapter,
+  type ChapterCitation,
+  type ChapterVersion,
+  type ChapterLabels,
+} from '@onboarded/domain';
 
 /**
  * Capítulo em Markdown, a "mídia texto" do M2: cada afirmação com notas que levam ao Trecho
@@ -9,6 +15,7 @@ export const chapterToMarkdown = (
   version: ChapterVersion,
   citations: ChapterCitation[],
 ): string => {
+  const t = chapterLabels(chapter.language);
   const order = new Map<string, number>();
   const bySnippet = new Map(citations.map((c) => [c.snippetId ?? c.locator, c]));
   const ref = (id: string) => {
@@ -17,40 +24,34 @@ export const chapterToMarkdown = (
   };
   const lines: string[] = [`# ${version.script.title}`, ''];
   if (chapter.status === 'outdated')
-    lines.push(
-      `> **Isto mudou.** ${chapter.statusReason ?? ''} Uma versão nova está sendo preparada.`,
-      '',
-    );
+    lines.push(`> **${t.changed}** ${chapter.statusReason ?? ''} ${t.preparing}`, '');
   for (const s of version.script.sections) {
     lines.push(`## ${s.heading}`, '');
     lines.push(s.claims.map((c) => `${c.text}${c.snippetIds.map(ref).join('')}`).join(' '), '');
   }
   if (version.script.seeAlso.length)
-    lines.push(`**Veja também:** ${version.script.seeAlso.join(', ')}`, '');
+    lines.push(`**${t.seeAlso}** ${version.script.seeAlso.join(', ')}`, '');
   if (version.script.gaps.length) {
-    lines.push('## O que ainda não sabemos', '');
+    lines.push(`## ${t.gaps}`, '');
     for (const g of version.script.gaps) lines.push(`- ${g.topic}: ${g.reason}`);
     lines.push('');
   }
   if (order.size) {
     for (const [id, n] of order) {
       const c = bySnippet.get(id);
-      const label = c ? `${c.locator}${c.isPublic ? ' (Fonte pública)' : ''}` : id;
+      const label = c ? `${c.locator}${c.isPublic ? ` (${t.publicSource})` : ''}` : id;
       lines.push(`[^${n}]: ${c?.url ? `[${label}](${c.url})` : label}`);
     }
     lines.push('');
   }
-  lines.push(
-    `_Versão ${version.number} · ${version.attempts} tentativa(s) de Roteiro · Revisores: ${summarizeReviews(version)}_`,
-  );
+  lines.push(`_${t.footer(version.number, version.attempts, summarizeReviews(version, t))}_`);
   return lines.join('\n');
 };
 
-const summarizeReviews = (v: ChapterVersion): string => {
+const summarizeReviews = (v: ChapterVersion, t: ChapterLabels): string => {
   const last = new Map(v.reviews.map((r) => [r.reviewer, r]));
   return (
-    [...last.values()]
-      .map((r) => `${r.reviewer} ${r.approved ? 'ok' : 'com ressalvas'}`)
-      .join(', ') || 'nenhum'
+    [...last.values()].map((r) => `${r.reviewer} ${t.reviewed(r.approved)}`).join(', ') ||
+    t.noReviews
   );
 };

@@ -1,4 +1,9 @@
-import type { ChapterSubject, GraphNode, Snippet } from '@onboarded/domain';
+import {
+  chapterLabels,
+  type ChapterSubject,
+  type GraphNode,
+  type Snippet,
+} from '@onboarded/domain';
 import type { PipelineDeps } from './types.js';
 
 const MAX_SNIPPETS = 30;
@@ -18,9 +23,10 @@ export interface Evidence {
 export const subjectTitle = async (
   { graph, organization }: Pick<PipelineDeps, 'graph' | 'organization'>,
   subject: ChapterSubject,
+  language: string,
 ): Promise<string> => {
-  if (subject.kind === 'company') return `${organization.name} e o mercado`;
-  if (subject.kind === 'product') return `O produto da ${organization.name}`;
+  if (subject.kind === 'company') return chapterLabels(language).company(organization.name);
+  if (subject.kind === 'product') return chapterLabels(language).product(organization.name);
   return (await graph.getNode(subject.conceptId))?.name ?? 'Conceito';
 };
 
@@ -64,6 +70,7 @@ export const search = async (
 export const gatherEvidence = async (
   deps: PipelineDeps,
   subject: ChapterSubject,
+  language: string,
 ): Promise<Evidence> => {
   const { graph, organization } = deps;
   const snippets: Snippet[] = [];
@@ -72,7 +79,7 @@ export const gatherEvidence = async (
   if (subject.kind === 'company' || subject.kind === 'product') {
     const sources = await graph.listSources();
     const publicSource = sources.find((s) => s.kind === 'public');
-    const name = await subjectTitle(deps, subject);
+    const name = await subjectTitle(deps, subject, language);
     if (subject.kind === 'company') {
       if (publicSource) {
         const pages = await graph.listNodes({
@@ -113,7 +120,8 @@ export const gatherEvidence = async (
           ? `Capítulo de boas-vindas: o que a ${organization.name} faz, para quem, como ganha dinheiro, o mercado e os concorrentes.${organization.website ? ` Site: ${organization.website}.` : ''}`
           : `Capítulo de boas-vindas: o que o produto da ${organization.name} faz e como suas partes se encaixam. Módulos conhecidos: ${modules.map((m) => m.name).join(', ') || 'nenhum'}.`,
       names: [name],
-      prerequisites: subject.kind === 'product' ? [`${organization.name} e o mercado`] : [],
+      prerequisites:
+        subject.kind === 'product' ? [chapterLabels(language).company(organization.name)] : [],
       snippets: cap(snippets),
     };
   }

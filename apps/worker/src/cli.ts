@@ -295,6 +295,7 @@ try {
             },
           },
           section: 'Identidade visual',
+          checkpointLabel: 'Faz sentido?',
           theme,
           audioPath: null,
           durationMs: 3000,

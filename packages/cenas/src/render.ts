@@ -44,6 +44,7 @@ export class RemotionRender implements RenderPort {
       audioSrc: null,
       durationInFrames: Math.max(1, Math.ceil((input.durationMs / 1000) * VIDEO.fps)),
       section: input.section,
+      checkpointLabel: input.checkpointLabel,
     };
     const composition = await selectComposition({
       serveUrl,

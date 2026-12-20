@@ -84,6 +84,8 @@ export interface RenderPort {
   renderScene(input: {
     scene: { type: string; data: Record<string, unknown> };
     section: string | null;
+    /** O "faz sentido?" da Cena de checagem, no idioma do Capítulo. */
+    checkpointLabel: string;
     theme: Record<string, unknown>;
     audioPath: string | null;
     durationMs: number;

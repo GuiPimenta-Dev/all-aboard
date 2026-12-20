@@ -638,9 +638,11 @@ export const ComparisonScene = ({
 export const CheckpointScene = ({
   data,
   theme,
+  label,
 }: {
   data: SceneDataOf<'checkpoint'>;
   theme: Theme;
+  label: string;
 }) => (
   <div
     style={{
@@ -655,7 +657,7 @@ export const CheckpointScene = ({
   >
     <Art name="bubble" size={200} body={theme.primary} theme={theme} />
     <Enter delay={6}>
-      <Pill color={theme.accent}>Faz sentido?</Pill>
+      <Pill color={theme.accent}>{label}</Pill>
     </Enter>
     <Enter delay={12}>
       <div style={{ fontSize: 68, fontWeight: 800, maxWidth: 1400, lineHeight: 1.2 }}>

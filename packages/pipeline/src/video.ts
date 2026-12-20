@@ -2,7 +2,7 @@ import {
   domainError,
   err,
   ok,
-  SECTION_TITLES,
+  chapterLabels,
   type ChapterVideo,
   type LlmTask,
   type NarrationPort,
@@ -83,6 +83,7 @@ const sceneHash = (
 const fallbackSlide = (
   section: ScriptSectionKind,
   narration: string,
+  language: string,
 ): { type: string; data: Record<string, unknown> } => {
   const points = narration
     .split(/(?<=[.!?])\s+/)
@@ -93,7 +94,7 @@ const fallbackSlide = (
   return {
     type: 'slide',
     data: {
-      heading: SECTION_TITLES[section],
+      heading: chapterLabels(language).sections[section],
       points: points.length ? points : [narration.slice(0, 118)],
     },
   };
@@ -186,7 +187,7 @@ export const planVideo = async (
     let data = valid.ok ? valid.data : {};
     if (!valid.ok) {
       fallbacks++;
-      ({ type, data } = fallbackSlide(s.section, s.narration));
+      ({ type, data } = fallbackSlide(s.section, s.narration, chapter.language));
       logger.warn('Cena inválida trocada por slide', { type: s.type, error: valid.error });
     }
     scenes.push({
@@ -205,7 +206,7 @@ export const planVideo = async (
   }
   // Afirmação esquecida pela LLM ainda entra no vídeo: o vídeo é o Roteiro inteiro.
   for (const c of claims.filter((x) => !covered.has(x.id))) {
-    const { type, data } = fallbackSlide(c.section, c.text);
+    const { type, data } = fallbackSlide(c.section, c.text, chapter.language);
     scenes.push({
       index: scenes.length,
       section: c.section,
@@ -296,7 +297,8 @@ export const produceVideo = async (
       await learning.updateChapter(v.chapterId, { status: 'rendering' });
       const rendered = await video.render.renderScene({
         scene: { type: s.type, data: s.data },
-        section: SECTION_TITLES[s.section as ScriptSectionKind] ?? null,
+        section: chapterLabels(v.language).sections[s.section as ScriptSectionKind] ?? null,
+        checkpointLabel: chapterLabels(v.language).checkpoint,
         theme,
         audioPath,
         durationMs,

@@ -18,6 +18,7 @@ const sample: SceneCompositionProps = {
   audioSrc: null,
   durationInFrames: 150,
   section: 'Como aparece no dia a dia',
+  checkpointLabel: 'Faz sentido?',
 };
 
 /** Uma composição só: cada Cena é renderizada sozinha (decisão 50) e o vídeo é montado depois. */
