@@ -162,6 +162,23 @@ describe('Trilha de boas-vindas (decisão 31)', () => {
     const cites = await world.learning.citations(company.currentVersionId!);
     expect(cites.some((c) => c.isPublic)).toBe(true);
   });
+
+  it('em inglês: outro Capítulo, com títulos e rótulos em inglês (decisão 37)', async () => {
+    const r = await welcomeTrail(p, 'en');
+    if (!r.ok) throw new Error(r.error.message);
+    const titles = (await trailProgress(p, r.value.id))!.chapters.map((c) => c.title);
+    expect(titles.slice(0, 2)).toEqual(['Acme and its market', 'The Acme product']);
+    await generateTrail(p, r.value.id);
+    const company = await chapterOf(r.value.id, 'Acme');
+    expect(company.language).toBe('en');
+    const md = chapterToMarkdown(
+      company,
+      (await world.learning.getVersion(company.currentVersionId!))!,
+      [],
+    );
+    expect(md).toContain('_Version 1');
+    expect(md).not.toContain('Versão');
+  });
 });
 
 describe('Frescor (ADR 0008, Grill 8)', () => {

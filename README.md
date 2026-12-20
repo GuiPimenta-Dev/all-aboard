@@ -63,7 +63,7 @@ Pela API: `POST /requests`, `GET /trails/:id`, `PATCH /trails/:id`, `POST /trail
 
 Como um Capítulo nasce:
 
-1. **Trilha** (decisão 29): a LLM escolhe os Conceitos do Pedido; o grafo acrescenta os pré-requisitos que você ainda não viu e ordena. Capítulos prontos no mesmo idioma são reaproveitados. Assunto sem Fonte: o Pesquisador tenta na hora; se não achar, a Trilha diz "não temos Fonte sobre isto".
+1. **Trilha** (decisão 29): a LLM escolhe os Conceitos do Pedido; o grafo acrescenta os pré-requisitos que você ainda não viu e ordena. Capítulos prontos no mesmo idioma são reaproveitados. O idioma vale para tudo o que o Capítulo mostra: o texto vem da LLM e os rótulos fixos (seções, "faz sentido?", Markdown) existem em português, inglês e espanhol; outro idioma cai no inglês. Assunto sem Fonte: o Pesquisador tenta na hora; se não achar, a Trilha diz "não temos Fonte sobre isto".
 2. **Roteiro** (decisão 32): por que importa → o Conceito → como aparece no código e no dia a dia → erros comuns → o que você precisa saber dizer. Toda afirmação cita Trechos; sem prova, sai.
 3. **Revisores** (ADR 0011): fidelidade, atualidade e conflitos, didática e sensibilidade. Até 3 reescritas; o que não passar vira lacuna declarada.
 4. **Frescor** (ADR 0008): cada citação guarda a foto do Trecho. Se ele muda, a triagem decide se importa; se importa, o Capítulo é refeito em todos os idiomas e, até lá, mostra o aviso "isto mudou".

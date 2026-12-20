@@ -12,13 +12,94 @@ export const SCRIPT_SECTIONS = [
 ] as const;
 export type ScriptSectionKind = (typeof SCRIPT_SECTIONS)[number];
 
-export const SECTION_TITLES: Record<ScriptSectionKind, string> = {
-  why_it_matters: 'Por que importa',
-  concept: 'O Conceito',
-  in_practice: 'Como aparece no código e no dia a dia',
-  common_mistakes: 'Erros comuns',
-  what_to_say: 'O que você precisa saber dizer',
+/**
+ * Os textos fixos que o código escreve num Capítulo (vídeo, página e Markdown), no idioma dele
+ * (decisão 37). O resto vem da LLM, que já escreve no idioma pedido.
+ */
+export interface ChapterLabels {
+  sections: Record<ScriptSectionKind, string>;
+  checkpoint: string;
+  company: (organization: string) => string;
+  product: (organization: string) => string;
+  changed: string;
+  preparing: string;
+  seeAlso: string;
+  gaps: string;
+  publicSource: string;
+  footer: (version: number, attempts: number, reviews: string) => string;
+  reviewed: (approved: boolean) => string;
+  noReviews: string;
+}
+
+const LABELS: Record<'pt' | 'en' | 'es', ChapterLabels> = {
+  pt: {
+    sections: {
+      why_it_matters: 'Por que importa',
+      concept: 'O Conceito',
+      in_practice: 'Como aparece no código e no dia a dia',
+      common_mistakes: 'Erros comuns',
+      what_to_say: 'O que você precisa saber dizer',
+    },
+    checkpoint: 'Faz sentido?',
+    company: (o) => `${o} e o mercado`,
+    product: (o) => `O produto da ${o}`,
+    changed: 'Isto mudou.',
+    preparing: 'Uma versão nova está sendo preparada.',
+    seeAlso: 'Veja também:',
+    gaps: 'O que ainda não sabemos',
+    publicSource: 'Fonte pública',
+    footer: (v, a, r) => `Versão ${v} · ${a} tentativa(s) de Roteiro · Revisores: ${r}`,
+    reviewed: (ok) => (ok ? 'ok' : 'com ressalvas'),
+    noReviews: 'nenhum',
+  },
+  en: {
+    sections: {
+      why_it_matters: 'Why it matters',
+      concept: 'The Concept',
+      in_practice: 'In the code and day to day',
+      common_mistakes: 'Common mistakes',
+      what_to_say: 'What you need to be able to say',
+    },
+    checkpoint: 'Does it make sense?',
+    company: (o) => `${o} and its market`,
+    product: (o) => `The ${o} product`,
+    changed: 'This changed.',
+    preparing: 'A new version is being prepared.',
+    seeAlso: 'See also:',
+    gaps: 'What we do not know yet',
+    publicSource: 'public Source',
+    footer: (v, a, r) => `Version ${v} · ${a} script attempt(s) · Reviewers: ${r}`,
+    reviewed: (ok) => (ok ? 'ok' : 'with caveats'),
+    noReviews: 'none',
+  },
+  es: {
+    sections: {
+      why_it_matters: 'Por qué importa',
+      concept: 'El Concepto',
+      in_practice: 'En el código y en el día a día',
+      common_mistakes: 'Errores comunes',
+      what_to_say: 'Lo que necesitas saber decir',
+    },
+    checkpoint: '¿Tiene sentido?',
+    company: (o) => `${o} y su mercado`,
+    product: (o) => `El producto de ${o}`,
+    changed: 'Esto cambió.',
+    preparing: 'Se está preparando una nueva versión.',
+    seeAlso: 'Ver también:',
+    gaps: 'Lo que todavía no sabemos',
+    publicSource: 'Fuente pública',
+    footer: (v, a, r) => `Versión ${v} · ${a} intento(s) de guion · Revisores: ${r}`,
+    reviewed: (ok) => (ok ? 'ok' : 'con reservas'),
+    noReviews: 'ninguno',
+  },
 };
+
+/** Textos fixos de um idioma; idioma sem tradução cai no inglês. */
+export const chapterLabels = (language: string): ChapterLabels =>
+  LABELS[language.slice(0, 2).toLowerCase() as keyof typeof LABELS] ?? LABELS.en;
+
+/** Títulos das seções em português, o idioma da interface. */
+export const SECTION_TITLES = LABELS.pt.sections;
 
 /** Uma afirmação do Roteiro. Toda afirmação cita ao menos um Trecho (ADR 0011). */
 export interface ScriptClaim {

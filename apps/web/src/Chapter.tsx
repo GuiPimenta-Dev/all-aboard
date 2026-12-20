@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Thumbnail } from '@remotion/player';
 import { Scene } from '@onboarded/cenas/scene';
 import { Theme, VIDEO, type SceneProps } from '@onboarded/cenas/schemas';
-import { SECTION_TITLES, type ScriptSectionKind } from '@onboarded/domain';
+import { chapterLabels, type ScriptSectionKind } from '@onboarded/domain';
 import { api, type AnswerView, type ChapterView, type SceneView, type TrailView } from './api.js';
 import { CHAPTER_STATUS, go } from './labels.js';
 import { toVtt } from './vtt.js';
@@ -41,6 +41,8 @@ export const ChapterPage = ({ id, trailId }: { id: string; trailId: string | nul
 
   if (error) return <p className="error">{error}</p>;
   if (!ch) return <p className="muted">Carregando…</p>;
+  // Textos fixos do Capítulo no idioma dele (decisão 37); a interface segue em português.
+  const labels = chapterLabels(ch.language);
 
   const seek = (ms: number) => {
     const v = videoRef.current;
@@ -77,7 +79,7 @@ export const ChapterPage = ({ id, trailId }: { id: string; trailId: string | nul
       .filter((k) => !ch.script?.sections.some((sec) => sec.kind === k))
       .map((k) => ({
         kind: k,
-        heading: SECTION_TITLES[k as ScriptSectionKind] ?? k,
+        heading: labels.sections[k as ScriptSectionKind] ?? k,
         claims: [] as Array<{ id: string; text: string; snippetIds: string[] }>,
       })),
   ];
@@ -118,7 +120,8 @@ export const ChapterPage = ({ id, trailId }: { id: string; trailId: string | nul
             {video.scenes.map((s) => (
               <li key={s.index} className={s === current ? 'on' : ''}>
                 <button className="link" onClick={() => seek(s.startMs)}>
-                  <span className="muted small">{clock(s.startMs)}</span> {sceneTitle(s)}
+                  <span className="muted small">{clock(s.startMs)}</span>{' '}
+                  {sceneTitle(s, labels.sections)}
                 </button>
               </li>
             ))}
@@ -181,9 +184,9 @@ export const ChapterPage = ({ id, trailId }: { id: string; trailId: string | nul
           <section key={sec.kind} className="card stack">
             <h3>
               {sec.heading}{' '}
-              {sec.heading !== SECTION_TITLES[sec.kind as ScriptSectionKind] ? (
+              {sec.heading !== labels.sections[sec.kind as ScriptSectionKind] ? (
                 <span className="muted small">
-                  {SECTION_TITLES[sec.kind as ScriptSectionKind] ?? sec.kind}
+                  {labels.sections[sec.kind as ScriptSectionKind] ?? sec.kind}
                 </span>
               ) : null}
             </h3>
@@ -196,7 +199,7 @@ export const ChapterPage = ({ id, trailId }: { id: string; trailId: string | nul
                     title="Ver no vídeo"
                     onClick={() => seek(s.startMs)}
                   >
-                    <SceneStill scene={s} theme={theme} />
+                    <SceneStill scene={s} theme={theme} checkpointLabel={labels.checkpoint} />
                   </button>
                 ))}
               </div>
@@ -264,7 +267,15 @@ export const ChapterPage = ({ id, trailId }: { id: string; trailId: string | nul
 };
 
 /** A Cena desenhada parada, com o mesmo componente do vídeo (decisão 75). */
-const SceneStill = ({ scene, theme }: { scene: SceneView; theme: Theme }) => {
+const SceneStill = ({
+  scene,
+  theme,
+  checkpointLabel,
+}: {
+  scene: SceneView;
+  theme: Theme;
+  checkpointLabel: string;
+}) => {
   const frames = Math.max(1, Math.round(((scene.durationMs ?? 4000) / 1000) * VIDEO.fps));
   return (
     <Thumbnail
@@ -281,6 +292,7 @@ const SceneStill = ({ scene, theme }: { scene: SceneView; theme: Theme }) => {
         audioSrc: null,
         durationInFrames: frames,
         section: null,
+        checkpointLabel,
       }}
       style={{ width: '100%' }}
     />
@@ -503,8 +515,8 @@ const clock = (ms: number) => {
 };
 
 /** Um rótulo curto da Cena para a lista ao lado do vídeo. */
-const sceneTitle = (s: SceneView) => {
+const sceneTitle = (s: SceneView, sections: Record<ScriptSectionKind, string>) => {
   const d = s.data as Record<string, unknown>;
   const t = d.heading ?? d.title ?? d.term ?? d.question;
-  return typeof t === 'string' ? t : (SECTION_TITLES[s.section as ScriptSectionKind] ?? s.type);
+  return typeof t === 'string' ? t : (sections[s.section as ScriptSectionKind] ?? s.type);
 };

@@ -2,7 +2,7 @@ import {
   domainError,
   err,
   ok,
-  SECTION_TITLES,
+  chapterLabels,
   SCRIPT_SECTIONS,
   type Chapter,
   type ChapterSubject,
@@ -25,7 +25,7 @@ export const ensureChapter = async (
 ): Promise<{ chapter: Chapter; created: boolean }> => {
   const existing = await deps.learning.findChapter(subject, language);
   if (existing) return { chapter: existing, created: false };
-  const title = await subjectTitle(deps, subject);
+  const title = await subjectTitle(deps, subject, language);
   const key =
     subject.kind === 'concept'
       ? `chapter:concept:${subject.conceptId}:${language}`
@@ -78,6 +78,7 @@ export const toEvidence = (
 const sanitize = (
   draft: ScriptDraft,
   valid: Set<string>,
+  language: string,
 ): { script: ScriptDraft; dropped: number } => {
   let dropped = 0;
   const sections = SCRIPT_SECTIONS.flatMap((kind) => {
@@ -92,7 +93,7 @@ const sanitize = (
         return false;
       });
     return claims.length
-      ? [{ kind, heading: found[0]!.heading || SECTION_TITLES[kind], claims }]
+      ? [{ kind, heading: found[0]!.heading || chapterLabels(language).sections[kind], claims }]
       : [];
   });
   // Ids de afirmação únicos, para os Revisores apontarem sem ambiguidade.
@@ -154,7 +155,7 @@ export const generateChapter = async (
   };
 
   await learning.updateChapter(chapterId, { status: 'scripting', statusReason: null });
-  const evidence = await gatherEvidence(deps, chapter.subject);
+  const evidence = await gatherEvidence(deps, chapter.subject, chapter.language);
   if (!evidence.snippets.length) return failWith('não temos Fonte sobre isto');
   const { refs, byShort } = toEvidence(evidence.snippets, await sourceNames(deps));
   const valid = new Set(byShort.keys());
@@ -180,7 +181,7 @@ export const generateChapter = async (
       previous: draft ? { script: renderForReview(draft), issues: issuesForRewrite } : null,
     });
     if (!written.ok) return failWith(`Roteiro: ${written.error.message}`);
-    const { script, dropped } = sanitize(written.value.output, valid);
+    const { script, dropped } = sanitize(written.value.output, valid, chapter.language);
     draft = script;
     if (!draft.sections.length) return failWith('o Roteiro não tinha nenhuma afirmação com prova');
     if (dropped)

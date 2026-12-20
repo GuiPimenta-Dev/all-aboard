@@ -14,7 +14,13 @@ import {
 import { SystemScene } from './system.js';
 
 /** Uma Cena: o componente do tipo, dentro da moldura com a Identidade visual, e a narração. */
-export const Scene = ({ scene, theme, audioSrc, section }: SceneCompositionProps) => {
+export const Scene = ({
+  scene,
+  theme,
+  audioSrc,
+  section,
+  checkpointLabel,
+}: SceneCompositionProps) => {
   const body = (() => {
     switch (scene.type) {
       case 'title':
@@ -34,7 +40,7 @@ export const Scene = ({ scene, theme, audioSrc, section }: SceneCompositionProps
       case 'comparison':
         return <ComparisonScene data={scene.data} theme={theme} />;
       case 'checkpoint':
-        return <CheckpointScene data={scene.data} theme={theme} />;
+        return <CheckpointScene data={scene.data} theme={theme} label={checkpointLabel} />;
     }
   })();
   return (

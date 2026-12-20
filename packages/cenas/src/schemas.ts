@@ -185,4 +185,6 @@ export interface SceneCompositionProps extends Record<string, unknown> {
   durationInFrames: number;
   /** Rótulo da seção, no canto (ex.: "Por que importa"). */
   section: string | null;
+  /** O "faz sentido?" da Cena de checagem, no idioma do Capítulo. */
+  checkpointLabel: string;
 }
