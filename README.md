@@ -1,166 +1,174 @@
 # Onboarded
 
-Monta um **Grafo de contexto** de uma empresa (código, PRs, tickets, documentos e a web pública) para gerar material de onboarding. Projeto pessoal: você instala na empresa onde acabou de entrar para se onboardar (ADRs 0017 e 0018).
+Onboarded builds a **context graph** of a company — code, pull requests, tickets, documents and the public web — and turns it into onboarding material: a Script, a narrated animated video, a web page and a button to ask.
 
-Marcos prontos:
+It started as a personal tool. At every company I joined I lost weeks working out what the business actually does, because onboarding either did not exist or was a folder of stale documents. So you install Onboarded at the company you have just joined, point it at the sources that company already has, and let it onboard you (ADRs 0017 and 0018).
 
-- **M1**: Fontes, Pesquisador e grafo em Postgres com pgvector, com um servidor MCP para inspecionar tudo.
-- **M2**: Pedido → Trilha → Roteiro → Revisores, ainda em texto (Markdown com notas que levam a cada Trecho).
-- **M3**: vídeo dos Capítulos com Remotion, narração e reaproveitamento de Cenas.
+Two rules shape everything else: every link in the graph points at the Snippet that proves it, and nothing company-specific lives in this repository — each company keeps its own configuration, secrets and data in a separate private installation.
 
-## Onde está cada coisa
+Milestones done:
 
-- [`docs/GRILLS.md`](docs/GRILLS.md): o mapa da série de grills (0 a 13) e o que cada um decidiu. Comece por aqui.
-- [`docs/grills/`](docs/grills/): as decisões de cada grill, numeradas (as "decisões N" citadas no código).
-- [`docs/adr/`](docs/adr/): os ADRs (0001 a 0021).
-- [`docs/GLOSSARY.md`](docs/GLOSSARY.md): o vocabulário do domínio e o nome em inglês que o código usa para cada termo (decisão 68).
-- [`docs/referencias/`](docs/referencias/): pesquisas de apoio (Unblocked, bancos de grafo, ferramentas de vídeo).
-- [`demos/`](demos/): vídeos de referência (Cenas do M3 e os três protótipos de estilo, com o fonte Remotion). Veja [`demos/README.md`](demos/README.md).
-- [`CLAUDE.md`](CLAUDE.md): as regras do código para quem (ou o que) for mexer nele.
+- **M1**: Sources, Researcher and the graph in Postgres with pgvector, plus an MCP server to inspect all of it.
+- **M2**: Request → Trail → Script → Reviewers, still as text (Markdown with notes linking to each Snippet).
+- **M3**: Chapter videos with Remotion, narration and Scene reuse.
 
-## Como rodar
+> The docs under `docs/` are written in Portuguese; the code uses the English name of every domain term, as listed in the glossary.
 
-Pré-requisitos: Node 22, pnpm 10, Docker e o [Claude Code](https://claude.com/claude-code) logado na sua conta (`claude` no terminal). Para o vídeo (M3), também ffmpeg.
+## Where things are
+
+- [`docs/GRILLS.md`](docs/GRILLS.md): the map of the grill series (0 to 13) and what each one decided. Start here.
+- [`docs/grills/`](docs/grills/): the decisions of each grill, numbered (the "decisão N" cited across the code).
+- [`docs/adr/`](docs/adr/): the ADRs (0001 to 0021).
+- [`docs/GLOSSARY.md`](docs/GLOSSARY.md): the domain vocabulary and the English name the code uses for each term (decision 68).
+- [`docs/referencias/`](docs/referencias/): supporting research (Unblocked, graph databases, video tooling).
+- [`demos/`](demos/): reference videos (M3 Scenes and the three style prototypes, with their Remotion source). See [`demos/README.md`](demos/README.md).
+- [`CLAUDE.md`](CLAUDE.md): the rules of this codebase, for whoever (or whatever) touches it.
+
+## Running it
+
+Requirements: Node 22, pnpm 10, Docker and [Claude Code](https://claude.com/claude-code) signed in to your account (`claude` in the terminal). For video (M3), ffmpeg as well.
 
 ```bash
 git clone https://github.com/GuiPimenta-Dev/all-aboard.git
 cd all-aboard
-corepack enable                         # traz o pnpm na versão do package.json
+corepack enable                           # brings pnpm at the version in package.json
 pnpm install
-cp .env.example .env                    # tokens das Fontes que você usar
-cp onboarded.example.yaml onboarded.yaml  # Organização e Fontes
+cp .env.example .env                      # tokens for the Sources you use
+cp onboarded.example.yaml onboarded.yaml  # Organization and Sources
 docker compose --env-file .env -f deploy/docker-compose.yml up -d postgres redis
 
-pnpm cli scan --research   # varre as Fontes, extrai Conceitos, roda o Pesquisador
+pnpm cli scan --research   # scans the Sources, extracts Concepts, runs the Researcher
 pnpm cli stats
 pnpm cli search "media plan"
 ```
 
-Se 5432 ou 6379 já estiverem ocupadas na sua máquina, defina `POSTGRES_PORT`/`REDIS_PORT` no `.env` e ajuste `DATABASE_URL`/`REDIS_URL`. Para `pnpm test`, crie o banco `onboarded_test` e exporte o `.env` antes (`set -a; . ./.env; set +a`), porque o turbo não lê o arquivo.
+If 5432 or 6379 are taken on your machine, set `POSTGRES_PORT`/`REDIS_PORT` in `.env` and adjust `DATABASE_URL`/`REDIS_URL`. For `pnpm test`, create the `onboarded_test` database and export `.env` first (`set -a; . ./.env; set +a`), because turbo does not read the file.
 
-`pnpm cli scan --no-concepts` faz só a ingestão e os vetores, sem chamar a LLM: bom para conferir as Fontes antes de gastar a assinatura.
+`pnpm cli scan --no-concepts` does ingestion and vectors only, without calling the LLM: useful to check your Sources before spending your subscription.
 
-Para deixar rodando com a varredura de hora em hora e o Pesquisador semanal:
-
-```bash
-pnpm dev:api      # API em http://127.0.0.1:3000 (OpenAPI em /openapi.json) e MCP em /mcp
-pnpm dev:worker   # jobs no BullMQ
-```
-
-## Aprender (M2)
+To leave it running with an hourly scan and a weekly Researcher:
 
 ```bash
-pnpm cli welcome --yes                            # Trilha de boas-vindas: empresa → produto → Conceitos do seu Time
-pnpm cli ask "como funciona o trafficking de um media plan?"   # monta a Trilha (rascunho)
-pnpm cli trail <trailId> --remove <capítuloId>    # ajusta antes de gerar
-pnpm cli generate <trailId>                       # gera todos os Capítulos (Roteiro + 4 Revisores)
-pnpm cli chapter <capítuloId>                     # lê em Markdown e marca como visto
-pnpm cli confused <capítuloId> --trail <trailId> --note "não entendi X"   # vira Pedido e acrescenta Capítulos
-pnpm cli outdated                                 # triagem dos Capítulos cujos Trechos mudaram
+pnpm dev:api      # API at http://127.0.0.1:3000 (OpenAPI at /openapi.json) and MCP at /mcp
+pnpm dev:worker   # BullMQ jobs
 ```
 
-Pela API: `POST /requests`, `GET /trails/:id`, `PATCH /trails/:id`, `POST /trails/:id/generate`, `GET /chapters/:id`, `POST /chapters/:id/feedback`, `POST /trails/welcome`. Pelo MCP: `request_trail`, `list_trails`, `get_trail`, `generate_trail`, `read_chapter`.
-
-Como um Capítulo nasce:
-
-1. **Trilha** (decisão 29): a LLM escolhe os Conceitos do Pedido; o grafo acrescenta os pré-requisitos que você ainda não viu e ordena. Capítulos prontos no mesmo idioma são reaproveitados. O idioma vale para tudo o que o Capítulo mostra: o texto vem da LLM e os rótulos fixos (seções, "faz sentido?", Markdown) existem em português, inglês e espanhol; outro idioma cai no inglês. Assunto sem Fonte: o Pesquisador tenta na hora; se não achar, a Trilha diz "não temos Fonte sobre isto".
-2. **Roteiro** (decisão 32): por que importa → o Conceito → como aparece no código e no dia a dia → erros comuns → o que você precisa saber dizer. Toda afirmação cita Trechos; sem prova, sai.
-3. **Revisores** (ADR 0011): fidelidade, atualidade e conflitos, didática e sensibilidade. Até 3 reescritas; o que não passar vira lacuna declarada.
-4. **Frescor** (ADR 0008): cada citação guarda a foto do Trecho. Se ele muda, a triagem decide se importa; se importa, o Capítulo é refeito em todos os idiomas e, até lá, mostra o aviso "isto mudou".
-
-## Vídeo (M3)
-
-Cada Capítulo pronto vira um vídeo (~5 min) feito de Cenas da Biblioteca (`packages/cenas`: título, definição, slide, fluxo, tabela, linha do tempo, sistema, comparação, checkpoint), renderizadas com Remotion (ADR 0020) e narradas com ElevenLabs.
+## Learning (M2)
 
 ```bash
-pnpm cli brand                 # lê o site da empresa e salva cores/fonte/logo em DATA_DIR/brand.json (+ prévia)
-pnpm cli video <capítuloId>    # planeja as Cenas, narra, renderiza e monta o MP4
-pnpm cli cost                  # custo por Capítulo: caracteres narrados, LLM e segundos de render
-pnpm dev:render                # worker de render (o worker principal enfileira após cada Capítulo)
+pnpm cli welcome --yes                            # Welcome Trail: company → product → your Team's Concepts
+pnpm cli ask "how does trafficking a media plan work?"   # builds the Trail (draft)
+pnpm cli trail <trailId> --remove <chapterId>     # adjust before generating
+pnpm cli generate <trailId>                       # generates every Chapter (Script + 4 Reviewers)
+pnpm cli chapter <chapterId>                      # read it in Markdown and mark it as seen
+pnpm cli confused <chapterId> --trail <trailId> --note "didn't get X"   # becomes a Request and adds Chapters
+pnpm cli outdated                                 # triage of Chapters whose Snippets changed
 ```
 
-- **Cenas** (ADR 0010): a LLM escolhe o tipo e preenche os dados; o Zod valida. Nada de código na tela (ADR 0021): a Cena `system` mostra quem fala com quem, com ilustrações da Biblioteca fechada `ICONS` pintadas nas cores da marca. Cena inválida vira slide simples, e afirmação do Roteiro que ficou de fora ganha um slide no fim.
-- **Reaproveitamento** (decisão 47): cada Cena tem um hash (tipo + dados + narração + voz + tema). Ao refazer um Capítulo, só as Cenas que mudaram são narradas e renderizadas de novo.
-- **Voz**: `brand.voices` no `onboarded.yaml` escolhe a voz por idioma. Os vídeos são sempre narrados com ElevenLabs: sem `ELEVENLABS_API_KEY` no `.env`, o vídeo fica desligado (o texto dos Capítulos continua funcionando).
-- **Arquivos**: em `DATA_DIR/media`, servidos pela api em `/media` (com Range, para o player). Com `media.storage: s3` vão para S3/MinIO (`--profile s3` no Compose).
-- **Chrome e ffmpeg** são necessários para renderizar. Se a Remotion não conseguir baixar o Chrome dela, aponte `CHROME_EXECUTABLE` para um Chrome/Chromium instalado.
+Over the API: `POST /requests`, `GET /trails/:id`, `PATCH /trails/:id`, `POST /trails/:id/generate`, `GET /chapters/:id`, `POST /chapters/:id/feedback`, `POST /trails/welcome`. Over MCP: `request_trail`, `list_trails`, `get_trail`, `generate_trail`, `read_chapter`.
 
-`GET /chapters/:id` traz o vídeo (URL, duração e início de cada Cena) e o MCP `read_chapter` acrescenta o link.
+How a Chapter is born:
+
+1. **Trail** (decision 29): the LLM picks the Concepts of the Request; the graph adds the prerequisites you have not seen yet and orders them. Chapters already generated in the same language are reused. The language covers everything the Chapter shows: the prose comes from the LLM, and the fixed labels (sections, "does this make sense?", Markdown) exist in Portuguese, English and Spanish; any other language falls back to English. A subject with no Source: the Researcher tries on the spot, and if it finds nothing the Trail says "we have no Source about this".
+2. **Script** (decision 32): why it matters → the Concept → how it shows up in the code and day to day → common mistakes → what you need to be able to say. Every claim cites Snippets; without proof, it goes.
+3. **Reviewers** (ADR 0011): fidelity, freshness and conflicts, teaching, and sensitivity. Up to 3 rewrites; whatever does not pass becomes a declared gap.
+4. **Freshness** (ADR 0008): each citation stores a snapshot of its Snippet. If the Snippet changes, triage decides whether it matters; if it does, the Chapter is regenerated in every language and, until then, carries a "this changed" notice.
+
+## Video (M3)
+
+Every finished Chapter becomes a video (~5 min) made of Scenes from the Scene Library (`packages/cenas`: title, definition, slide, flow, table, timeline, system, comparison, checkpoint), rendered with Remotion (ADR 0020) and narrated with ElevenLabs.
+
+```bash
+pnpm cli brand                 # reads the company site and saves colors/font/logo to DATA_DIR/brand.json (+ preview)
+pnpm cli video <chapterId>     # plans the Scenes, narrates, renders and assembles the MP4
+pnpm cli cost                  # cost per Chapter: narrated characters, LLM and render seconds
+pnpm dev:render                # render worker (the main worker enqueues after each Chapter)
+```
+
+- **Scenes** (ADR 0010): the LLM picks the type and fills in the data; Zod validates it. No code on screen (ADR 0021): the `system` Scene shows who talks to whom, drawn with the closed `ICONS` library painted in the brand colors. An invalid Scene falls back to a plain slide, and a Script claim that was left out gets a slide at the end.
+- **Reuse** (decision 47): each Scene has a hash (type + data + narration + voice + theme). When a Chapter is regenerated, only the Scenes that changed are narrated and rendered again.
+- **Voice**: `brand.voices` in `onboarded.yaml` picks the voice per language. Videos are always narrated with ElevenLabs: without `ELEVENLABS_API_KEY` in `.env`, video is off (Chapter text keeps working).
+- **Files**: under `DATA_DIR/media`, served by the API at `/media` (with Range, for the player). With `media.storage: s3` they go to S3/MinIO (`--profile s3` in Compose).
+- **Chrome and ffmpeg** are required to render. If Remotion cannot download its own Chrome, point `CHROME_EXECUTABLE` at an installed Chrome/Chromium.
+
+`GET /chapters/:id` returns the video (URL, duration and the start of each Scene), and the MCP `read_chapter` adds the link.
 
 ## Web app (M4)
 
 ```bash
-pnpm dev:api   # a API precisa estar no ar
+pnpm dev:api   # the API has to be up
 pnpm dev:web   # http://127.0.0.1:5173
 ```
 
-Fora do desenvolvimento, a própria API serve o web app: `pnpm --filter @onboarded/web build` uma vez, e a página fica em `http://127.0.0.1:3000/` (a imagem do Compose já vem com ele construído).
+Outside development the API serves the web app itself: run `pnpm --filter @onboarded/web build` once and the page is at `http://127.0.0.1:3000/` (the Compose image already ships it built).
 
-- **Pedido → Trilha**: escreva o que quer entender e escolha o idioma (fica guardado no navegador); a Trilha mostra cada Capítulo sendo feito (Roteiro, Revisores, Cenas, narração, render). Em rascunho dá para tirar Capítulos antes de gerar; quando fica pronta, o navegador avisa.
-- **Capítulo**: o vídeo com a lista de Cenas (clique para pular) e legendas desligadas por padrão, e a página para consultar (ADR 0009): as mesmas Cenas desenhadas pelos componentes do vídeo, o Roteiro com o link de cada Trecho, as lacunas e a busca.
-- "Não entendi" vira Pedido e acrescenta Capítulos à Trilha.
-- **Checagens** (decisão 39): o vídeo para no fim de cada "faz sentido?". "Ainda não" oferece rever a parte, ver antes o Capítulo pré-requisito da Trilha ou perguntar. Sem quiz.
-- **Uso medido** (decisão 42): o player soma, por Cena, quantas visitas chegaram até ela, pausas, voltas, Dúvidas e "ainda não". Nunca guarda quem fez. O Capítulo mostra visitas, quantas chegam ao fim e onde mais gente para; as Dúvidas ficam guardadas no Capítulo.
-- **Perguntar** pausa o vídeo e responde curto, só com Trechos citados e o que o Revisor de fidelidade confirmou, sabendo em que parte do Capítulo você está (decisões 38 e 47). Dúvida grande pode virar Pedido. Pelo MCP: `ask_chapter`.
+- **Request → Trail**: write what you want to understand and pick the language (kept in the browser); the Trail shows each Chapter being made (Script, Reviewers, Scenes, narration, render). While it is a draft you can drop Chapters before generating; when it is ready, the browser tells you.
+- **Chapter**: the video with its list of Scenes (click to skip) and captions off by default, plus the page to consult later (ADR 0009): the same Scenes drawn by the video's own components, the Script with a link to each Snippet, the gaps and search.
+- "I didn't get it" becomes a Request and adds Chapters to the Trail.
+- **Checkpoints** (decision 39): the video stops at the end of every "does this make sense?". "Not yet" offers to replay that part, to watch the prerequisite Chapter of the Trail first, or to ask.
+- **Measured use** (decision 42): the player counts, per Scene, how many visits reached it, pauses, rewinds, Questions and "not yet". It never stores who did it. The Chapter shows visits, how many reach the end and where most people stop; Questions are kept on the Chapter.
+- **Ask** pauses the video and answers briefly, using only cited Snippets and what the fidelity Reviewer confirmed, knowing which part of the Chapter you are in (decisions 38 and 47). A big question can become a Request. Over MCP: `ask_chapter`.
 
-## Inspecionar o grafo pelo MCP
+## Inspecting the graph over MCP
 
-No Claude Code:
+In Claude Code:
 
 ```bash
-# com a API rodando
+# with the API running
 claude mcp add --transport http onboarded http://127.0.0.1:3000/mcp
-# ou sem API, por stdio (só leitura)
-claude mcp add onboarded -- pnpm --silent --dir /caminho/do/onboarded mcp
+# or without the API, over stdio (read only)
+claude mcp add onboarded -- pnpm --silent --dir /path/to/onboarded mcp
 ```
 
-Ferramentas do grafo: `graph_stats`, `list_sources`, `search`, `find_nodes`, `list_nodes`, `get_node` (ligações com o Trecho que prova cada uma), `get_snippet`, `concept_map` (Conceitos em ordem de pré-requisito), `trigger_scan` e `trigger_research`.
+Graph tools: `graph_stats`, `list_sources`, `search`, `find_nodes`, `list_nodes`, `get_node` (links with the Snippet that proves each one), `get_snippet`, `concept_map` (Concepts in prerequisite order), `trigger_scan` and `trigger_research`.
 
-## O que o M1 faz
+## What M1 does
 
-1. **Fontes** (`packages/fontes`): GitHub, GitLab e Azure DevOps (clone raso + PRs mergeados; no Azure também os work items do Boards), Jira, Linear e Confluence. Arquivos de segredo são pulados e chaves viram `[removido]` (decisão 80).
-2. **Grafo** (`packages/grafo`): nós (Conceito, Time, Módulo, PR, Ticket, Documento, Página pública, Pessoa só por dentro), ligações e **Trechos** com versão estável (arquivo e linhas no commit, revisão do ticket, versão do doc). Toda ligação aponta o Trecho que a prova.
-3. **Módulos e Times**: pastas com manifesto viram Módulos; o CODEOWNERS liga Times aos Módulos.
-4. **Conceitos** (ADR 0005): a LLM extrai Conceitos de domínio citando o Trecho que os explica ou implementa; sem prova, o Conceito é descartado. Sinônimos são fundidos (decisão 28) e pré-requisitos ligados, sem ciclos (decisão 27).
-5. **Pesquisador** (ADR 0006): `claude -p` com WebSearch e WebFetch pesquisa a empresa, o mercado e os termos internos sem explicação. Páginas públicas ficam marcadas, e Fonte interna sempre vence (decisão 19).
-6. **Busca híbrida**: pgvector (embeddings locais, ADR 0019) + texto, combinados por Reciprocal Rank Fusion.
-7. **Frescor**: varredura agendada; o que sumiu da Fonte é apagado (decisão 83); a extração só roda de novo nos nós cujos Trechos mudaram, e cada tarefa de LLM grava a versão do prompt (decisão 72).
+1. **Sources** (`packages/fontes`): GitHub, GitLab and Azure DevOps (shallow clone + merged PRs; on Azure, Boards work items too), Jira, Linear and Confluence. Secret files are skipped and keys become `[removido]` (decision 80).
+2. **Graph** (`packages/grafo`): nodes (Concept, Team, Module, PR, Ticket, Document, Public page, Person only indirectly), links, and **Snippets** with a stable version (file and lines at a commit, ticket revision, document version). Every link points at the Snippet that proves it.
+3. **Modules and Teams**: folders with a manifest become Modules; CODEOWNERS links Teams to Modules.
+4. **Concepts** (ADR 0005): the LLM extracts domain Concepts citing the Snippet that explains or implements them; without proof, the Concept is dropped. Synonyms are merged (decision 28) and prerequisites linked, without cycles (decision 27).
+5. **Researcher** (ADR 0006): `claude -p` with WebSearch and WebFetch researches the company, its market and the internal terms nobody explained. Public pages are flagged as such, and an internal Source always wins (decision 19).
+6. **Hybrid search**: pgvector (local embeddings, ADR 0019) + text, combined with Reciprocal Rank Fusion.
+7. **Freshness**: scheduled scans; whatever disappeared from the Source is deleted (decision 83); extraction only runs again on nodes whose Snippets changed, and every LLM task records the prompt version (decision 72).
 
-## Estrutura
+## Layout
 
 ```
 apps/
-  api/          Fastify + MCP (HTTP e stdio)
-  worker/       jobs BullMQ e a CLI
-  worker-render/ fila de render: narra, renderiza e monta os vídeos
+  api/          Fastify + MCP (HTTP and stdio)
+  worker/       BullMQ jobs and the CLI
+  worker-render/ render queue: narrates, renders and assembles the videos
 packages/
-  domain/       entidades e portas, sem dependências (ADR 0015)
-  grafo/        Drizzle + Postgres/pgvector (adaptador do GraphRepository)
-  fontes/       conectores e casos de uso do M1
-  pipeline/     casos de uso: Pedido → Trilha → Roteiro → Revisores, frescor, vídeo
-  cenas/        Biblioteca de Cenas (React + Zod), Remotion e ffmpeg
-  llm/          adaptador `claude -p`, tarefas tipadas com prompts versionados em prompts/, embeddings
-  container/    raiz de composição: liga portas a adaptadores
-  shared/       env, onboarded.yaml, logger, remoção de segredos
-deploy/         docker-compose.yml e Dockerfile
-docs/           grills, ADRs, glossário e referências
-demos/          vídeos de referência e protótipos de estilo (fora do workspace)
+  domain/       entities and ports, no dependencies (ADR 0015)
+  grafo/        Drizzle + Postgres/pgvector (GraphRepository adapter)
+  fontes/       connectors and M1 use cases
+  pipeline/     use cases: Request → Trail → Script → Reviewers, freshness, video
+  cenas/        Scene Library (React + Zod), Remotion and ffmpeg
+  llm/          `claude -p` adapter, typed tasks with versioned prompts in prompts/, embeddings
+  container/    composition root: wires ports to adapters
+  shared/       env, onboarded.yaml, logger, secret stripping
+deploy/         docker-compose.yml and Dockerfile
+docs/           grills, ADRs, glossary and references
+demos/          reference videos and style prototypes (outside the workspace)
 ```
 
-`web/` (decisão 64) entra no M4.
-
-## Testes
+## Tests
 
 ```bash
-pnpm test        # unidade + ponta a ponta com Postgres real (banco onboarded_test)
+pnpm test        # unit + end to end against a real Postgres (onboarded_test database)
 pnpm lint && pnpm typecheck
 ```
 
-Os testes ponta a ponta (`apps/api/test/m1.e2e.test.ts` e `m2.e2e.test.ts`) usam um repositório git local como Fonte e uma LLM falsa, e cobrem do M1 (ingestão, segredos, Conceitos, Pesquisador, remoção) ao M2 (Trilha, reaproveitamento, Revisores, lacunas, boas-vindas, frescor, "ainda confuso"), mais as rotas da API e do MCP. Aponte `DATABASE_URL_TEST` para outro banco se precisar; ele apaga o schema a cada execução.
+The end-to-end tests (`apps/api/test/m1.e2e.test.ts` and `m2.e2e.test.ts`) use a local git repository as a Source and a fake LLM, and cover M1 (ingestion, secrets, Concepts, Researcher, deletion) through M2 (Trail, reuse, Reviewers, gaps, welcome, freshness, "still confused"), plus the API and MCP routes. Point `DATABASE_URL_TEST` at another database if you need to; it drops the schema on every run.
 
-## Rodar tudo em containers
+## Running everything in containers
 
 ```bash
-claude setup-token   # gera um token longo da sua assinatura; ponha em CLAUDE_CODE_OAUTH_TOKEN no .env
+claude setup-token   # long-lived token for your subscription; put it in CLAUDE_CODE_OAUTH_TOKEN in .env
 docker compose -f deploy/docker-compose.yml --profile app up -d --build
 ```
+
+## License
+
+[Apache 2.0](LICENSE). © 2026 Guilherme Pimenta.
